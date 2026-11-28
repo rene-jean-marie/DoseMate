@@ -80,6 +80,11 @@
             android:name=".notifications.ReminderReceiver"
             android:exported="false" />
 
+        <!-- Temporizador por intervalo: N h tras la última toma -->
+        <receiver
+            android:name=".notifications.IntervalDueReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".data.BackupReceiver"
             android:exported="false" />
@@ -106,6 +111,8 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
 

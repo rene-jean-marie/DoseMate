@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import androidx.glance.appwidget.updateAll
 import com.d4vram.pillmate2.data.MedicationRepository
-import com.d4vram.pillmate2.data.local.PillMateDatabase
+import com.d4vram.pillmate2.data.createMedicationRepository
 import com.d4vram.pillmate2.model.Medication
 import com.d4vram.pillmate2.notifications.NotificationHelper
 import com.d4vram.pillmate2.notifications.ToastNotifier
@@ -61,12 +61,7 @@ class QuickTakeSheetActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         val repository = run {
-            val database = PillMateDatabase.getInstance(applicationContext)
-            MedicationRepository(
-                database = database,
-                medicationDao = database.medicationDao(),
-                historyDao = database.historyDao()
-            )
+            createMedicationRepository(applicationContext)
         }
 
         setContent {

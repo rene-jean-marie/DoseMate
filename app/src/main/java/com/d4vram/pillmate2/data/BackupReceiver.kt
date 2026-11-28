@@ -3,7 +3,6 @@ package com.d4vram.pillmate2.data
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.d4vram.pillmate2.data.local.PillMateDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -14,12 +13,7 @@ class BackupReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val database = PillMateDatabase.getInstance(context)
-                val repository = MedicationRepository(
-                    database = database,
-                    medicationDao = database.medicationDao(),
-                    historyDao = database.historyDao()
-                )
+                val repository = createMedicationRepository(context)
                 val safManager = BackupSafManager(context.applicationContext, repository)
                 val created = safManager.createAutoBackupToFolder()
                 val preferences = context.backupDataStore.data.first()

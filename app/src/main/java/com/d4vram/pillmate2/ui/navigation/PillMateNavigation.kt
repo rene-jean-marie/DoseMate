@@ -23,6 +23,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.d4vram.pillmate2.data.MedicationRepository
+import com.d4vram.pillmate2.data.createMedicationRepository
 import com.d4vram.pillmate2.data.local.PillMateDatabase
 import com.d4vram.pillmate2.data.voice.VoiceNoteRepository
 import com.d4vram.pillmate2.ui.screens.*
@@ -54,12 +55,7 @@ fun PillMateNavigation(
     val coroutineScope = rememberCoroutineScope()
 
     val repository = remember {
-        val database = PillMateDatabase.getInstance(context)
-        MedicationRepository(
-            database = database,
-            medicationDao = database.medicationDao(),
-            historyDao = database.historyDao()
-        )
+        createMedicationRepository(context)
     }
 
     val voiceNoteRepository = remember {

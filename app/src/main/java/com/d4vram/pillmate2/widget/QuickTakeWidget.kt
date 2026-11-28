@@ -48,6 +48,7 @@ import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import com.d4vram.pillmate2.MainActivity
 import com.d4vram.pillmate2.data.MedicationRepository
+import com.d4vram.pillmate2.data.createMedicationRepository
 import com.d4vram.pillmate2.data.local.MedicationEntity
 import com.d4vram.pillmate2.data.local.PillMateDatabase
 import com.d4vram.pillmate2.notifications.ToastNotifier
@@ -156,12 +157,7 @@ private object QuickTakeWidgetRepository {
     }
 
     suspend fun takeMedication(context: Context, medicationId: String) = withContext(Dispatchers.IO) {
-        val database = PillMateDatabase.getInstance(context)
-        MedicationRepository(
-            database = database,
-            medicationDao = database.medicationDao(),
-            historyDao = database.historyDao()
-        ).recordMedicationTaken(medicationId, quantity = 1.0, customTimestamp = null)
+        createMedicationRepository(context).recordMedicationTaken(medicationId, quantity = 1.0, customTimestamp = null)
     }
 }
 

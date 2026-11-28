@@ -8,7 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import com.d4vram.pillmate2.data.MedicationRepository
-import com.d4vram.pillmate2.data.local.PillMateDatabase
+import com.d4vram.pillmate2.data.createMedicationRepository
 import com.d4vram.pillmate2.widget.QuickTakeWidget
 import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.CoroutineScope
@@ -44,12 +44,7 @@ class MarkTakenReceiver : BroadcastReceiver() {
         val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val database = PillMateDatabase.getInstance(appContext)
-                MedicationRepository(
-                    database = database,
-                    medicationDao = database.medicationDao(),
-                    historyDao = database.historyDao()
-                ).recordMedicationTaken(medicationId, quantity = 1.0, customTimestamp = null)
+                createMedicationRepository(appContext).recordMedicationTaken(medicationId, quantity = 1.0, customTimestamp = null)
 
                 // Cerrar la notificación que disparó esta acción.
                 NotificationHelper.cancelNotification(appContext, medicationId)

@@ -26,12 +26,13 @@ import kotlinx.coroutines.launch
 class BootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+        if (intent.action in RESCHEDULE_ACTIONS) {
             val pendingResult = goAsync()
             // Usar coroutine porque acceder a la BD es operación de IO
             CoroutineScope(Dispatchers.IO).launch {
                 try {
                     ReminderScheduler.rescheduleAllReminders(context)
+                    IntervalReminderScheduler.refreshAll(context)
                     BackupScheduler.refresh(context.applicationContext)
                     // Re-postear la notificación persistente de toma rápida: las
                     // notificaciones también se borran al reiniciar el dispositivo.
@@ -45,3 +46,9 @@ class BootReceiver : BroadcastReceiver() {
         }
     }
 }
+
+private val RESCHEDULE_ACTIONS = setOf(
+    Intent.ACTION_BOOT_COMPLETED,
+    Intent.ACTION_TIME_CHANGED,
+    Intent.ACTION_TIMEZONE_CHANGED
+)

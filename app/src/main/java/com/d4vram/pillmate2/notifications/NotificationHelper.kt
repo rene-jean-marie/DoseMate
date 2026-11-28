@@ -202,6 +202,11 @@ object NotificationHelper {
         )
     }
 
+    /** Clears the interval due notification of one medication. */
+    fun cancelIntervalNotification(context: Context, medicationId: String) {
+        NotificationManagerCompat.from(context).cancel(IntervalReminderScheduler.requestCode(medicationId))
+    }
+
     /**
      * Cancela una notificación específica.
      */

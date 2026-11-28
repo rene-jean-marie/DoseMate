@@ -34,7 +34,9 @@ class MedicationRepository(
     private val database: PillMateDatabase,
     private val medicationDao: MedicationDao,
     private val historyDao: HistoryDao,
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    /** Called after any change to a medication's doses or timer settings (restarts its interval timer). */
+    private val onHistoryChanged: suspend (medicationId: String) -> Unit = {}
 ) {
 
     private val historyFlow = historyDao.observeHistory()
@@ -179,7 +181,7 @@ class MedicationRepository(
         quantity: Double = 1.0,
         customTimestamp: LocalDateTime? = null
     ): String? {
-        return database.withTransaction {
+        val entryId = database.withTransaction {
             val medication = medicationDao.getMedicationById(medicationId) ?: return@withTransaction null
             val entryId = UUID.randomUUID().toString()
             require(quantity.isFinite() && quantity > 0.0) { "Quantity must be finite and positive" }
@@ -208,10 +210,19 @@ class MedicationRepository(
             )
             entryId
         }
+        if (entryId != null) onHistoryChanged(medicationId)
+        return entryId
     }
 
     /** Deletes exactly the confirmed entry; retrying an undo is a no-op. */
-    suspend fun undoMedicationTaken(entryId: String): Boolean = database.withTransaction {
+    suspend fun undoMedicationTaken(entryId: String): Boolean {
+        val medicationId = historyDao.getById(entryId)?.medicationId
+        val undone = undoInTransaction(entryId)
+        if (undone && !medicationId.isNullOrBlank()) onHistoryChanged(medicationId)
+        return undone
+    }
+
+    private suspend fun undoInTransaction(entryId: String): Boolean = database.withTransaction {
         val entry = historyDao.getById(entryId) ?: return@withTransaction false
         historyDao.deleteById(entryId)
         val medication = medicationDao.getMedicationById(entry.medicationId)
@@ -261,20 +272,39 @@ class MedicationRepository(
                 dailyGoal = medication.dailyGoal,
                 photoPath = medication.photoPath,
                 usePhotoInstead = medication.usePhotoInstead,
-                parentMedicationId = medication.parentMedicationId
+                parentMedicationId = medication.parentMedicationId,
+                intervalEnabled = medication.intervalEnabled,
+                intervalMinutes = medication.intervalMinutes,
+                alarmMode = medication.alarmMode,
+                intervalStartedAt = medication.intervalStartedAt
             )
             medicationDao.upsertMedication(updated)
+            onHistoryChanged(medication.id)
         }
     }
 
     /** Archivar no borra nada: solo oculta el medicamento de las pantallas de toma. */
     suspend fun setArchived(medicationId: String, archived: Boolean) {
         medicationDao.setArchived(medicationId, archived)
+        onHistoryChanged(medicationId)
+    }
+
+    /** On: timer counts from the first dose logged from now. Off: cancels any pending reminder or alarm. */
+    suspend fun setIntervalEnabled(medicationId: String, enabled: Boolean) {
+        val current = medicationDao.getMedicationById(medicationId) ?: return
+        medicationDao.upsertMedication(
+            current.copy(
+                intervalEnabled = enabled,
+                intervalStartedAt = if (enabled) System.currentTimeMillis() else current.intervalStartedAt
+            )
+        )
+        onHistoryChanged(medicationId)
     }
 
     fun deleteMedication(medicationId: String) {
         scope.launch {
             medicationDao.deleteById(medicationId)
+            onHistoryChanged(medicationId)
         }
     }
 
@@ -322,7 +352,9 @@ class MedicationRepository(
 
     fun deleteHistoryEntry(entryId: String) {
         scope.launch {
+            val medicationId = historyDao.getById(entryId)?.medicationId
             historyDao.deleteById(entryId)
+            if (!medicationId.isNullOrBlank()) onHistoryChanged(medicationId)
         }
     }
 
@@ -336,6 +368,12 @@ class MedicationRepository(
         intendedParentId: String?
     ) {
         scope.launch {
+            saveWithFamily(medication, intendedParentId)
+            onHistoryChanged(medication.id)
+        }
+    }
+
+    private suspend fun saveWithFamily(medication: Medication, intendedParentId: String?) {
             // Preparar el medicamento (asignar fecha y orden si es nuevo)
             val medToSave = if (medicationDao.getMedicationById(medication.id) == null) {
                 val order = medicationDao.getMaxSortOrder() + 1
@@ -353,10 +391,10 @@ class MedicationRepository(
                 } else {
                      medicationDao.upsertMedication(medToSave.toEntity())
                 }
-                return@launch
+                return
             }
 
-            val intendedParent = medicationDao.getMedicationById(intendedParentId)?.toDomain() ?: return@launch
+            val intendedParent = medicationDao.getMedicationById(intendedParentId)?.toDomain() ?: return
             
             // Extraer dosis
             val newMedDose = extractNumericDose(medToSave.dose)
@@ -386,7 +424,6 @@ class MedicationRepository(
                 val child = medToSave.copy(parentMedicationId = intendedParent.id)
                 medicationDao.upsertMedication(child.toEntity())
             }
-        }
     }
 
     private fun extractNumericDose(dose: String): Float {
@@ -405,6 +442,7 @@ class MedicationRepository(
                 date = formattedDate,
                 timestampIso = newDateTime.toString()
             )
+            historyDao.getById(entryId)?.medicationId?.takeIf { it.isNotBlank() }?.let { onHistoryChanged(it) }
         }
     }
 
@@ -464,6 +502,7 @@ class MedicationRepository(
                 historyDao.insertAll(history.map { it.toEntity() })
             }
         }
+        medications.forEach { onHistoryChanged(it.id) }
     }
 
     fun applySorting(medications: List<Medication>, sortMode: SortMode): List<Medication> {
