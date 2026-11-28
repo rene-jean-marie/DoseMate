@@ -40,7 +40,11 @@ import com.d4vram.pillmate2.model.Medication
 import com.d4vram.pillmate2.model.MedicationType
 import com.d4vram.pillmate2.ui.components.ImagePickerSection
 import com.d4vram.pillmate2.utils.ImageUtils
+import com.d4vram.pillmate2.notifications.NotificationHelper
 import com.d4vram.pillmate2.notifications.ReminderScheduler
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.github.skydoves.colorpicker.compose.HsvColorPicker
 import com.github.skydoves.colorpicker.compose.rememberColorPickerController
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +76,22 @@ fun AddEditMedicationScreen(
     var selectedDays by remember { mutableStateOf(setOf<String>()) }
     var reminderEnabled by remember { mutableStateOf(false) }
     var existingMedication by remember { mutableStateOf<Medication?>(null) }
+    var intervalEnabled by remember { mutableStateOf(false) }
+    var intervalHours by remember { mutableStateOf("") }
+    var intervalMinutesField by remember { mutableStateOf("") }
+    var alarmMode by remember { mutableStateOf(false) }
+    // Re-checked on resume so the warning disappears after granting the permission.
+    var fullScreenAllowed by remember { mutableStateOf(NotificationHelper.canUseFullScreenIntent(context)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                fullScreenAllowed = NotificationHelper.canUseFullScreenIntent(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var showEmojiPicker by remember { mutableStateOf(false) }
     var emojiSearchQuery by remember { mutableStateOf("") }
     var showCustomColorDialog by remember { mutableStateOf(false) }
@@ -122,6 +142,12 @@ fun AddEditMedicationScreen(
                 }
                 selectedDays = it.scheduleDays.toSet()
                 reminderEnabled = it.reminderEnabled
+                intervalEnabled = it.intervalEnabled
+                it.intervalMinutes?.let { total ->
+                    intervalHours = (total / 60).toString()
+                    intervalMinutesField = (total % 60).toString()
+                }
+                alarmMode = it.alarmMode
 
                 // 📸 Cargar datos de foto si existen
                 photoPath = it.photoPath
@@ -153,9 +179,17 @@ fun AddEditMedicationScreen(
             )
         },
         floatingActionButton = {
+            val canSave = isIntervalConfigValid(intervalEnabled, intervalHours, intervalMinutesField)
             ExtendedFloatingActionButton(
+                containerColor = if (canSave) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant
+                },
                 onClick = {
-                    if (name.isNotBlank() && dose.isNotBlank()) {
+                    if (name.isNotBlank() && dose.isNotBlank() &&
+                        isIntervalConfigValid(intervalEnabled, intervalHours, intervalMinutesField)
+                    ) {
                         // Lo que se guarda no depende del idioma: "Tablet" vuelve a ser "Comprimido".
                         val storedType = MedicationType.toStored(type, existingMedication?.type, context::getString)
                         val baseMedication = existingMedication ?: Medication(
@@ -188,7 +222,17 @@ fun AddEditMedicationScreen(
                             reminderEnabled = reminderEnabled,
                             photoPath = photoPath,
                             usePhotoInstead = usePhotoInstead,
-                            parentMedicationId = parentMedicationId
+                            parentMedicationId = parentMedicationId,
+                            intervalEnabled = intervalEnabled,
+                            intervalMinutes = intervalTotalMinutes(intervalHours, intervalMinutesField)
+                                ?: baseMedication.intervalMinutes,
+                            alarmMode = alarmMode,
+                            // Turning the timer on starts it now; off keeps the previous value.
+                            intervalStartedAt = if (intervalEnabled && !baseMedication.intervalEnabled) {
+                                System.currentTimeMillis()
+                            } else {
+                                baseMedication.intervalStartedAt
+                            }
                         )
 
                         // Usar la nueva lógica inteligente de familias
@@ -452,6 +496,15 @@ fun AddEditMedicationScreen(
                     )
                 }
             }
+
+            IntervalSettingsSection(
+                enabled = intervalEnabled, onEnabledChange = { intervalEnabled = it },
+                hours = intervalHours, onHoursChange = { intervalHours = it },
+                minutes = intervalMinutesField, onMinutesChange = { intervalMinutesField = it },
+                alarmMode = alarmMode, onAlarmModeChange = { alarmMode = it },
+                fullScreenAllowed = fullScreenAllowed,
+                onOpenFullScreenSettings = { NotificationHelper.openFullScreenIntentSettings(context) }
+            )
 
             SectionCard(
                 title = stringResource(R.string.med_form_schedule),
@@ -770,6 +823,110 @@ private fun EmojiPickerDialog(
             }
         }
     )
+}
+
+/** Hours (0-48) and minutes (0-59) fields to total minutes; null when both are blank or invalid. */
+internal fun intervalTotalMinutes(hours: String, minutes: String): Int? {
+    if (hours.isBlank() && minutes.isBlank()) return null
+    val h = if (hours.isBlank()) 0 else hours.toIntOrNull() ?: return null
+    val m = if (minutes.isBlank()) 0 else minutes.toIntOrNull() ?: return null
+    if (h !in 0..48 || m !in 0..59) return null
+    return h * 60 + m
+}
+
+internal fun isIntervalConfigValid(enabled: Boolean, hours: String, minutes: String): Boolean =
+    !enabled || (intervalTotalMinutes(hours, minutes) ?: 0) >= 1
+
+@Composable
+internal fun IntervalSettingsSection(
+    enabled: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
+    hours: String,
+    onHoursChange: (String) -> Unit,
+    minutes: String,
+    onMinutesChange: (String) -> Unit,
+    alarmMode: Boolean,
+    onAlarmModeChange: (Boolean) -> Unit,
+    fullScreenAllowed: Boolean,
+    onOpenFullScreenSettings: () -> Unit
+) {
+    SectionCard(
+        title = stringResource(R.string.interval_section_title),
+        subtitle = stringResource(R.string.interval_section_hint)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.interval_section_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Switch(checked = enabled, onCheckedChange = onEnabledChange)
+        }
+
+        if (enabled) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                OutlinedTextField(
+                    value = hours,
+                    onValueChange = { if (it.length <= 2 && it.all(Char::isDigit)) onHoursChange(it) },
+                    label = { Text(stringResource(R.string.interval_hours_field)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = minutes,
+                    onValueChange = { if (it.length <= 2 && it.all(Char::isDigit)) onMinutesChange(it) },
+                    label = { Text(stringResource(R.string.interval_minutes)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            if (!isIntervalConfigValid(enabled, hours, minutes)) {
+                Text(
+                    text = stringResource(R.string.interval_minutes_required),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.interval_alarm_mode),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f)
+                )
+                Switch(checked = alarmMode, onCheckedChange = onAlarmModeChange)
+            }
+            if (alarmMode && !fullScreenAllowed) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.alarm_fullscreen_needed),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onOpenFullScreenSettings) {
+                        Text(stringResource(R.string.alarm_fullscreen_allow))
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

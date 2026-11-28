@@ -113,6 +113,8 @@ fun MedicationListItem(
                 )
             }
 
+            IntervalTimerSwitch(medication, repository)
+
             // Badge contador si ya se tomó
             if (isTaken) {
                 Box(

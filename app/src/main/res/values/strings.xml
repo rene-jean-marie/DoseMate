@@ -836,6 +836,14 @@
     <string name="alarm_dismiss">Dismiss</string>
     <string name="alarm_channel_name">Alarms</string>
     <string name="alarm_fullscreen_needed">Allow full-screen alerts so the alarm can show on the lock screen</string>
+    <string name="interval_section_title">Interval reminder</string>
+    <string name="interval_section_hint">Remind me after my last dose</string>
+    <string name="interval_hours_field">Hours</string>
+    <string name="interval_minutes">Minutes</string>
+    <string name="interval_alarm_mode">Alarm until I respond</string>
+    <string name="interval_switch_label">Timer</string>
+    <string name="interval_minutes_required">Set how long to wait</string>
+    <string name="alarm_fullscreen_allow">Allow</string>
     <string name="notif_dose_logged">Dose logged ✓</string>
     <string name="notif_dose_logged_named">Dose logged ✓ · %1$s</string>
 

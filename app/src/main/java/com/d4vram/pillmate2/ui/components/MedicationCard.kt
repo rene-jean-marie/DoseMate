@@ -278,6 +278,8 @@ fun MedicationCard(
                         color = medication.color
                     )
                 }
+
+                IntervalTimerSwitch(medication, repository)
             }
         }
     }
