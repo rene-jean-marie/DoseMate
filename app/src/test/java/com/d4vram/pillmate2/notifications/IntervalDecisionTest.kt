@@ -66,6 +66,32 @@ class IntervalDecisionTest {
     }
 
     @Test
+    fun decide_pastDueAlreadyFired_doesNotRearm() {
+        val due = t + 4 * hour
+        val decision = decideInterval(med, listOf(dose("a", t)), due + hour, lastFiredDueAt = due)
+        assertEquals(IntervalDecision.AlreadyFired, decision)
+        assertEquals(false, isDue(decision, due + hour))
+    }
+
+    @Test
+    fun decide_snoozeHonouredOverPastDue() {
+        val due = t + 4 * hour
+        val now = due + hour
+        val decision = decideInterval(med, listOf(dose("a", t)), now, lastFiredDueAt = due, snoozeUntil = now + 600_000L)
+        assertEquals(IntervalDecision.ScheduleAt(now + 600_000L), decision)
+    }
+
+    @Test
+    fun decide_newDoseAfterFired_schedulesNormally() {
+        val oldDue = t + 4 * hour
+        val now = oldDue + hour
+        val decision = decideInterval(
+            med, listOf(dose("a", t), dose("b", now)), now, lastFiredDueAt = oldDue, snoozeUntil = now + 600_000L
+        )
+        assertEquals(IntervalDecision.ScheduleAt(now + 4 * hour), decision)
+    }
+
+    @Test
     fun isDue_onlyWhenTriggerReached() {
         assertEquals(true, isDue(IntervalDecision.ScheduleAt(t + 1_000L), t))
         assertEquals(false, isDue(IntervalDecision.ScheduleAt(t + 2 * hour), t)) // stale alarm after a newer dose

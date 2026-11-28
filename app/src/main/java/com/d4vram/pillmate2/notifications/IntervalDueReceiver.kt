@@ -29,13 +29,17 @@ class IntervalDueReceiver : BroadcastReceiver() {
                 val medication = db.medicationDao().getMedicationById(medicationId)?.toDomain() ?: return@launch
                 val doses = db.historyDao().getAllHistory().dosesFor(medication)
                 val now = System.currentTimeMillis()
-                val decision = decideInterval(medication, doses, now)
+                val state = IntervalAlarmState(appContext)
+                val decision = decideInterval(
+                    medication, doses, now, state.lastFiredDueAt(medicationId), state.snoozeUntil(medicationId)
+                )
                 if (!isDue(decision, now)) {
                     // Stale alarm (newer dose, timer off): put the right one back in place.
                     IntervalReminderScheduler.refresh(appContext, medicationId)
                     return@launch
                 }
                 val last = IntervalTimer.latestDoseAt(doses, medication.intervalStartedAt) ?: return@launch
+                state.recordFired(medicationId, IntervalTimer.dueAt(last.atMillis, medication.intervalMinutes ?: 0))
                 if (medication.alarmMode && NotificationHelper.canUseFullScreenIntent(appContext)) {
                     val started = runCatching { AlarmRingService.start(appContext, medicationId) }.isSuccess
                     // Background start can be refused (e.g. inexact fallback fire): fall back to a notification.

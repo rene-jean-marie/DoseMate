@@ -29,19 +29,20 @@ class IntervalTimerTest {
     @Test
     fun gapsSincePrevious_exactMinutes() {
         val gaps = IntervalTimer.gapsSincePrevious(
-            listOf(dose("first", 0), dose("second", 15_780_000)), startedAt = null
+            listOf(dose("first", 0), dose("second", 15_780_000)), maxGapMillis = 24 * 3_600_000L
         )
         assertEquals(15_780_000L, gaps["second"])
         assertTrue("first" !in gaps)
     }
 
     @Test
-    fun gapsSincePrevious_skipsAcrossStart() {
+    fun gapsSincePrevious_skipsGapsOver24h() {
         val hour = 3_600_000L
         val gaps = IntervalTimer.gapsSincePrevious(
-            listOf(dose("a", 0), dose("b", hour), dose("c", 2 * hour)), startedAt = hour
+            listOf(dose("a", 0), dose("b", 25 * hour), dose("c", 26 * hour), dose("d", 50 * hour)),
+            maxGapMillis = IntervalTimer.MAX_SHOWN_GAP_MS
         )
-        assertEquals(mapOf("c" to hour), gaps)
+        assertEquals(mapOf("c" to hour, "d" to 24 * hour), gaps)
     }
 
     @Test

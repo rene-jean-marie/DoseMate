@@ -83,16 +83,17 @@ internal fun MedicationStopwatch(medication: Medication, history: List<HistoryEn
 }
 
 /**
- * Exact gap to the previous dose for each history entry, per medication, only for medications whose
- * interval timer has been started. Computed from the full history so filtered lists keep true gaps.
+ * Exact gap to the previous dose for each history entry of medications that use the interval timer,
+ * shown when that gap is at most [IntervalTimer.MAX_SHOWN_GAP_MS]. Computed from the full history so
+ * filtered lists keep true gaps.
  */
 internal fun gapsByEntry(history: List<HistoryEntry>, medications: List<Medication>): Map<String, Long> {
-    val started = medications.filter { it.intervalStartedAt != null }.associateBy { it.id }
-    if (started.isEmpty()) return emptyMap()
-    return history.filter { it.medicationId in started }
+    val withInterval = medications.filter { it.intervalMinutes != null }.map { it.id }.toSet()
+    if (withInterval.isEmpty()) return emptyMap()
+    return history.filter { it.medicationId in withInterval }
         .groupBy { it.medicationId }
-        .flatMap { (id, entries) ->
-            IntervalTimer.gapsSincePrevious(entries.map { it.toDoseRef() }, started.getValue(id).intervalStartedAt).entries
+        .flatMap { (_, entries) ->
+            IntervalTimer.gapsSincePrevious(entries.map { it.toDoseRef() }, IntervalTimer.MAX_SHOWN_GAP_MS).entries
         }
         .associate { it.key to it.value }
 }

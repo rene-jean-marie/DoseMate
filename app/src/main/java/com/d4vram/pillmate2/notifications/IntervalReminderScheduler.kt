@@ -30,18 +30,26 @@ object IntervalReminderScheduler {
         val db = PillMateDatabase.getInstance(appContext)
         val medication = db.medicationDao().getMedicationById(medicationId)?.toDomain()
         if (medication == null) {
+            IntervalAlarmState(appContext).clearAll(medicationId)
             cancel(appContext, medicationId)
             return
         }
         val doses = db.historyDao().getAllHistory().dosesFor(medication)
         val now = System.currentTimeMillis()
-        val decision = decideInterval(medication, doses, now)
-        // Ringing for this medication but no longer due (dose logged elsewhere, timer off, archived): stop.
-        if (AlarmRingService.ringingMedicationId == medicationId && !isDue(decision, now)) {
+        val state = IntervalAlarmState(appContext)
+        if (!medication.intervalEnabled) state.clearAll(medicationId)
+        val decision = decideInterval(
+            medication, doses, now, state.lastFiredDueAt(medicationId), state.snoozeUntil(medicationId)
+        )
+        // Ringing for this medication but no longer due (dose logged elsewhere, timer off, archived) or
+        // alarm mode switched off: stop. An already-fired due time keeps ringing until the user answers.
+        val stillDue = decision == IntervalDecision.AlreadyFired || isDue(decision, now)
+        if (AlarmRingService.ringingMedicationId == medicationId && (!stillDue || !medication.alarmMode)) {
             AlarmRingService.stop(appContext)
         }
         when (decision) {
             IntervalDecision.Cancel -> cancel(appContext, medicationId)
+            IntervalDecision.AlreadyFired -> cancelAlarm(appContext, medicationId)
             is IntervalDecision.ScheduleAt -> schedule(appContext, medication, decision.triggerAtMillis)
         }
     }
@@ -53,7 +61,9 @@ object IntervalReminderScheduler {
 
     /** Rings again in [minutes] regardless of the last dose. */
     fun snooze(context: Context, medicationId: String, alarmMode: Boolean, minutes: Int = SNOOZE_MINUTES) {
-        setAlarm(context.applicationContext, medicationId, alarmMode, System.currentTimeMillis() + minutes * 60_000L)
+        val until = System.currentTimeMillis() + minutes * 60_000L
+        IntervalAlarmState(context).setSnooze(medicationId, until)
+        setAlarm(context.applicationContext, medicationId, alarmMode, until)
     }
 
     private fun schedule(context: Context, medication: Medication, triggerAt: Long) {
@@ -77,8 +87,8 @@ object IntervalReminderScheduler {
         val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
         try {
             when {
-                alarmMode && canExact -> {
-                    // setAlarmClock: most reliable, and lets the ringing service start from the background
+                alarmMode -> {
+                    // setAlarmClock needs no exact-alarm permission; most reliable, and lets the ringing service start from the background
                     val show = PendingIntent.getActivity(
                         context, requestCode(medicationId),
                         Intent(context, MainActivity::class.java).putExtra("medicationId", medicationId),
@@ -95,9 +105,14 @@ object IntervalReminderScheduler {
         }
     }
 
-    fun cancel(context: Context, medicationId: String) {
+    /** Removes only the pending alarm; visible notification and ringing are left alone. */
+    private fun cancelAlarm(context: Context, medicationId: String) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         alarmManager.cancel(pendingIntent(context, medicationId))
+    }
+
+    fun cancel(context: Context, medicationId: String) {
+        cancelAlarm(context, medicationId)
         NotificationHelper.cancelIntervalNotification(context, medicationId)
         if (AlarmRingService.ringingMedicationId == medicationId) AlarmRingService.stop(context)
     }
