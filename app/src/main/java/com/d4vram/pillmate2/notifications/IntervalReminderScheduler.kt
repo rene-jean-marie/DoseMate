@@ -11,6 +11,7 @@ import com.d4vram.pillmate2.data.local.dosesFor
 import com.d4vram.pillmate2.data.local.PillMateDatabase
 import com.d4vram.pillmate2.data.local.toDomain
 import com.d4vram.pillmate2.model.Medication
+import com.d4vram.pillmate2.notifications.alarm.AlarmRingService
 
 /**
  * Interval timer: one alarm per medication, due N minutes after its latest logged dose.
@@ -33,7 +34,13 @@ object IntervalReminderScheduler {
             return
         }
         val doses = db.historyDao().getAllHistory().dosesFor(medication)
-        when (val decision = decideInterval(medication, doses, System.currentTimeMillis())) {
+        val now = System.currentTimeMillis()
+        val decision = decideInterval(medication, doses, now)
+        // Ringing for this medication but no longer due (dose logged elsewhere, timer off, archived): stop.
+        if (AlarmRingService.ringingMedicationId == medicationId && !isDue(decision, now)) {
+            AlarmRingService.stop(appContext)
+        }
+        when (decision) {
             IntervalDecision.Cancel -> cancel(appContext, medicationId)
             is IntervalDecision.ScheduleAt -> schedule(appContext, medication, decision.triggerAtMillis)
         }
@@ -92,5 +99,6 @@ object IntervalReminderScheduler {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         alarmManager.cancel(pendingIntent(context, medicationId))
         NotificationHelper.cancelIntervalNotification(context, medicationId)
+        if (AlarmRingService.ringingMedicationId == medicationId) AlarmRingService.stop(context)
     }
 }

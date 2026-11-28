@@ -28,6 +28,7 @@ class PillMateApp : Application() {
         // Crear canales de notificaciones (recordatorios + toma rápida)
         NotificationHelper.createNotificationChannel(this)
         NotificationHelper.createQuickTakeChannel(this)
+        NotificationHelper.createAlarmChannel(this)
         appScope.launch {
             // Proceso recién creado: nada reproduce audio, los descifrados sobran
             AudioNoteManager(applicationContext).cleanupTempFiles()

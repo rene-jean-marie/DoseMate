@@ -36,6 +36,7 @@ object NotificationHelper {
     // Canal aparte para la notificación persistente de toma rápida: baja
     // prioridad, silenciosa, sin vibrar. No debe competir con los recordatorios.
     private const val QUICK_TAKE_CHANNEL_ID = "pillmate_quick_take"
+    const val ALARM_CHANNEL_ID = "pillmate_alarms"
     // ID fijo: solo existe una notificación persistente a la vez.
     const val QUICK_TAKE_NOTIFICATION_ID = 0x4D454431 // "MED1"
 
@@ -248,6 +249,36 @@ object NotificationHelper {
             .build()
         if (insistent) notification.flags = notification.flags or Notification.FLAG_INSISTENT
         NotificationManagerCompat.from(context).notify(id, notification)
+    }
+
+    /** Alarm-mode channel: high importance, silent (AlarmRingService plays sound and vibration itself). */
+    fun createAlarmChannel(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                ALARM_CHANNEL_ID, context.getString(R.string.alarm_channel_name), NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                setSound(null, null)
+                enableVibration(false)
+            }
+            (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
+        }
+    }
+
+    /** Android 14+ asks the person to allow full-screen alerts; earlier versions always allow them. */
+    fun canUseFullScreenIntent(context: Context): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).canUseFullScreenIntent()
+        } else {
+            true
+        }
+
+    fun openFullScreenIntentSettings(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            context.startActivity(
+                Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
     }
 
     /** Clears the interval due notification of one medication. */

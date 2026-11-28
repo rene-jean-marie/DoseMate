@@ -830,6 +830,12 @@
     <string name="interval_due_title">%1$s %2$s · due</string>
     <string name="interval_due_text">%s since last dose</string>
     <string name="interval_take_amount">Take %s</string>
+    <string name="interval_over">%s over</string>
+    <string name="alarm_taken">Taken</string>
+    <string name="alarm_snooze">Snooze 10 min</string>
+    <string name="alarm_dismiss">Dismiss</string>
+    <string name="alarm_channel_name">Alarms</string>
+    <string name="alarm_fullscreen_needed">Allow full-screen alerts so the alarm can show on the lock screen</string>
     <string name="notif_dose_logged">Dose logged ✓</string>
     <string name="notif_dose_logged_named">Dose logged ✓ · %1$s</string>
 

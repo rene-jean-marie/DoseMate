@@ -6,6 +6,7 @@ import android.content.Intent
 import com.d4vram.pillmate2.data.local.PillMateDatabase
 import com.d4vram.pillmate2.data.local.dosesFor
 import com.d4vram.pillmate2.data.local.toDomain
+import com.d4vram.pillmate2.notifications.alarm.AlarmRingService
 import com.d4vram.pillmate2.utils.IntervalTimer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +36,10 @@ class IntervalDueReceiver : BroadcastReceiver() {
                     return@launch
                 }
                 val last = IntervalTimer.latestDoseAt(doses, medication.intervalStartedAt) ?: return@launch
+                if (medication.alarmMode && NotificationHelper.canUseFullScreenIntent(appContext)) {
+                    AlarmRingService.start(appContext, medicationId)
+                    return@launch
+                }
                 NotificationHelper.showIntervalDueNotification(
                     context = appContext,
                     medication = medication,
