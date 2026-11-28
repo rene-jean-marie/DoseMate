@@ -28,6 +28,7 @@ import com.d4vram.pillmate2.data.MedicationRepository
 import com.d4vram.pillmate2.model.Medication
 import com.d4vram.pillmate2.model.hideArchivedUnless
 import com.d4vram.pillmate2.model.SortMode
+import com.d4vram.pillmate2.ui.components.defaultQuantityFor
 import com.d4vram.pillmate2.ui.components.MedicationListItem
 import com.d4vram.pillmate2.ui.components.ReorderableMedicationGrid
 import com.d4vram.pillmate2.ui.navigation.navigateToTab
@@ -184,5 +185,6 @@ internal fun AstraHomeScreen(
             scope.launch { themeManager.setQuickTakeMedication(slot, id); refreshWidget() }; configuring = null
         }, { scope.launch { themeManager.setQuickTakeMedication(slot, null); refreshWidget() }; configuring = null }, { configuring = null })
     }
-    adjusting?.let { medication -> AstraDoseSheet(medication, busy, { adjusting = null }, { quantity, time -> record(medication.id, quantity, time) }, error) }
+    adjusting?.let { medication -> AstraDoseSheet(medication, busy, { adjusting = null }, { quantity, time -> record(medication.id, quantity, time) }, error,
+        initialQuantity = { allHistory.defaultQuantityFor(it) }) }
 }

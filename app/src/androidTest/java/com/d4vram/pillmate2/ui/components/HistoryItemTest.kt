@@ -56,6 +56,22 @@ class HistoryItemTest {
         compose.onNodeWithText("x2").assertIsDisplayed()
     }
 
+    @Test
+    fun showsGapWhenProvided() {
+        compose.setContent {
+            MaterialTheme { HistoryItem(historyEntry = entry(quantity = 1.0), gapMillis = 15_780_000L, onShowStats = {}) }
+        }
+        compose.onNodeWithText("+4 h 23 min since previous").assertIsDisplayed()
+    }
+
+    @Test
+    fun hidesGapWhenNull() {
+        compose.setContent {
+            MaterialTheme { HistoryItem(historyEntry = entry(quantity = 1.0), gapMillis = null, onShowStats = {}) }
+        }
+        compose.onNodeWithText("since previous", substring = true).assertDoesNotExist()
+    }
+
     private fun entry(quantity: Double) = HistoryEntry(
         id = "history-$quantity",
         medicationId = "noctamid",

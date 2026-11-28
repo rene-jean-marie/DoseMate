@@ -79,6 +79,7 @@ import com.d4vram.pillmate2.model.HistoryEntry
 import com.d4vram.pillmate2.model.hideArchivedUnless
 import com.d4vram.pillmate2.model.MedicationType
 import com.d4vram.pillmate2.ui.components.HistoryItem
+import com.d4vram.pillmate2.ui.components.gapsByEntry
 import com.d4vram.pillmate2.ui.components.NotesModal
 import com.d4vram.pillmate2.ui.theme.AppUiStyle
 import com.d4vram.pillmate2.ui.theme.LocalUiStyle
@@ -130,6 +131,7 @@ fun HistoryScreen(
     val historyEntries = remember(allHistoryEntries, medications, showArchivedInHistory) {
         allHistoryEntries.hideArchivedUnless(showArchivedInHistory, medications)
     }
+    val gaps = remember(allHistoryEntries, medications) { gapsByEntry(allHistoryEntries, medications) }
     val dropMedicationIds = remember(medications) {
         medications.asSequence()
             .filter { MedicationType.fromStored(it.type) == MedicationType.DROPS }
@@ -402,6 +404,7 @@ fun HistoryScreen(
                         modifier = Modifier.weight(1f),
                         historyEntry = entry,
                         isDrops = entry.medicationId in dropMedicationIds,
+                        gapMillis = gaps[entry.id],
                         onEntryClick = { selectedHistoryEntry = it },
                         onEdit = { selectedHistoryEntry = it },
                         onDelete = repository::deleteHistoryEntry,
@@ -455,6 +458,7 @@ fun HistoryScreen(
 private fun SwipeableHistoryItem(
     historyEntry: HistoryEntry,
     isDrops: Boolean,
+    gapMillis: Long?,
     onEntryClick: (HistoryEntry) -> Unit,
     onEdit: (HistoryEntry) -> Unit,
     onDelete: (String) -> Unit,
@@ -575,6 +579,7 @@ private fun SwipeableHistoryItem(
                 isDrops = isDrops,
                 showNotesIndicator = historyEntry.notes.isNotEmpty(),
                 hasAudioNote = !historyEntry.audioNoteUri.isNullOrBlank(),
+                gapMillis = gapMillis,
                 onShowStats = onShowStats
             )
         }

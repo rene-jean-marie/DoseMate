@@ -113,7 +113,10 @@ fun MedicationListItem(
                 )
             }
 
-            IntervalTimerSwitch(medication, repository)
+            Column(horizontalAlignment = Alignment.End) {
+                IntervalTimerSwitch(medication, repository)
+                MedicationStopwatch(medication, historyEntries)
+            }
 
             // Badge contador si ya se tomó
             if (isTaken) {
@@ -186,6 +189,7 @@ fun MedicationListItem(
             medication = medication,
             family = family,
             busy = busy,
+            initialQuantity = { historyEntries.defaultQuantityFor(it) },
             onDismiss = { showQuantityDialog = false },
             onConfirm = { finalId, qty, ts ->
                 onTakeMedication(finalId, qty, ts)

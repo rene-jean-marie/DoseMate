@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.d4vram.pillmate2.model.HistoryEntry
+import com.d4vram.pillmate2.utils.IntervalTimer
 import com.d4vram.pillmate2.utils.relativeDayLabel
 
 /**
@@ -34,6 +35,7 @@ fun HistoryItem(
     showNotesIndicator: Boolean = false,
     hasAudioNote: Boolean = false,
     onShowStats: (String) -> Unit,
+    gapMillis: Long? = null,
     modifier: Modifier = Modifier
 ) {
     val dropQuantityDescription = if (isDrops) {
@@ -88,6 +90,13 @@ fun HistoryItem(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (gapMillis != null) {
+                Text(
+                    text = stringResource(R.string.history_gap_since_previous, IntervalTimer.formatDuration(gapMillis)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
 
         // Indicadores

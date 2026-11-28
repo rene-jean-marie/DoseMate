@@ -280,6 +280,7 @@ fun MedicationCard(
                 }
 
                 IntervalTimerSwitch(medication, repository)
+                MedicationStopwatch(medication, historyEntries)
             }
         }
     }
@@ -290,6 +291,7 @@ fun MedicationCard(
             medication = medication,
             family = family,
             busy = busy,
+            initialQuantity = { historyEntries.defaultQuantityFor(it) },
             onDismiss = { showQuantityDialog = false },
             onConfirm = { finalId, quantity, timestamp ->
                 onTakeMedication(finalId, quantity, timestamp)
@@ -445,7 +447,8 @@ internal fun TakeMedicationDialog(
     family: List<Medication>,
     onDismiss: () -> Unit,
     onConfirm: (String, Double, LocalDateTime?) -> Unit,
-    busy: Boolean = false  // Shared save state prevents accepting a discarded confirmation.
+    busy: Boolean = false,  // Shared save state prevents accepting a discarded confirmation.
+    initialQuantity: (Medication) -> Double = { 1.0 }
 ) {
     if (com.d4vram.pillmate2.ui.theme.LocalAppDesign.current == com.d4vram.pillmate2.ui.theme.AppDesign.Astra) {
         var selected by remember { mutableStateOf(medication) }
@@ -455,13 +458,14 @@ internal fun TakeMedicationDialog(
             onDismiss = onDismiss,
             onConfirm = { quantity, timestamp -> onConfirm(selected.id, quantity, timestamp) },
             family = family,
-            onSelectMedication = { selected = it }
+            onSelectMedication = { selected = it },
+            initialQuantity = initialQuantity
         )
         return
     }
     var selectedMedication by remember { mutableStateOf(medication) }
     // Texto = única fuente de verdad; la cantidad se deriva (null = no válida y no se puede registrar).
-    var quantityText by remember { mutableStateOf(formatQuantity(1.0)) }
+    var quantityText by remember { mutableStateOf(formatQuantity(initialQuantity(medication))) }
     val quantity = parseQuantity(quantityText)
 
     // Estado para el selector de hora

@@ -36,10 +36,11 @@ internal fun AstraDoseSheet(
     onConfirm: (Double, LocalDateTime?) -> Unit,
     error: String? = null,
     family: List<Medication> = emptyList(),
-    onSelectMedication: (Medication) -> Unit = {}
+    onSelectMedication: (Medication) -> Unit = {},
+    initialQuantity: (Medication) -> Double = { 1.0 }
 ) {
     // El texto del campo es la única fuente de verdad; la cantidad se deriva de él (null = no válida).
-    var quantityText by rememberSaveable(medication.id) { mutableStateOf(formatQuantity(1.0)) }
+    var quantityText by rememberSaveable(medication.id) { mutableStateOf(formatQuantity(initialQuantity(medication))) }
     val quantity = parseQuantity(quantityText)
     var selectedTime by rememberSaveable(medication.id) { mutableStateOf<String?>(null) }
     val timestamp = selectedTime?.let(LocalDateTime::parse)

@@ -53,6 +53,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.d4vram.pillmate2.data.MedicationRepository
 import com.d4vram.pillmate2.model.HistoryEntry
 import com.d4vram.pillmate2.ui.components.NotesModal
+import com.d4vram.pillmate2.ui.components.gapsByEntry
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -72,6 +73,9 @@ fun MedicationStatsScreen(
         val filteredHistory by viewModel.filteredHistory.collectAsStateWithLifecycle()
         val selectedPeriod by viewModel.selectedPeriod.collectAsState()
         val displayedMonth by viewModel.displayedMonth.collectAsStateWithLifecycle()
+        val allHistory by repository.historyEntries.collectAsState()
+        val allMedications by repository.medications.collectAsState()
+        val gaps = remember(allHistory, allMedications) { gapsByEntry(allHistory, allMedications) }
         var selectedDayEntries by remember { mutableStateOf<List<HistoryEntry>?>(null) }
         var entryToEdit by remember { mutableStateOf<HistoryEntry?>(null) }
 
@@ -140,6 +144,7 @@ fun MedicationStatsScreen(
         selectedDayEntries?.let { entries ->
             DayDetailsModal(
                 entries = entries,
+                gaps = gaps,
                 onDismiss = { selectedDayEntries = null },
                 onEditEntry = { entry ->
                     selectedDayEntries = null
@@ -291,6 +296,7 @@ private fun MonthNavigator(
 @Composable
 private fun DayDetailsModal(
     entries: List<HistoryEntry>,
+    gaps: Map<String, Long>,
     onDismiss: () -> Unit,
     onEditEntry: (HistoryEntry) -> Unit
 ) {
@@ -317,6 +323,12 @@ private fun DayDetailsModal(
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Bold
                         )
+                        gaps[entry.id]?.let { gap ->
+                            Text(
+                                text = stringResource(R.string.history_gap_since_previous, com.d4vram.pillmate2.utils.IntervalTimer.formatDuration(gap)),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
                         Text(
                             text = stringResource(R.string.stats_entry_dose, entry.dose.orEmpty()),
                             style = MaterialTheme.typography.bodyMedium

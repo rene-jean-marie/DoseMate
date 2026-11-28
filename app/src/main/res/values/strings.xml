@@ -831,6 +831,8 @@
     <string name="interval_due_text">%s since last dose</string>
     <string name="interval_take_amount">Take %s</string>
     <string name="interval_over">%s over</string>
+    <string name="interval_waiting_first_dose">Waiting for first dose</string>
+    <string name="history_gap_since_previous">+%s since previous</string>
     <string name="alarm_taken">Taken</string>
     <string name="alarm_snooze">Snooze 10 min</string>
     <string name="alarm_dismiss">Dismiss</string>
