@@ -37,8 +37,9 @@ class IntervalDueReceiver : BroadcastReceiver() {
                 }
                 val last = IntervalTimer.latestDoseAt(doses, medication.intervalStartedAt) ?: return@launch
                 if (medication.alarmMode && NotificationHelper.canUseFullScreenIntent(appContext)) {
-                    AlarmRingService.start(appContext, medicationId)
-                    return@launch
+                    val started = runCatching { AlarmRingService.start(appContext, medicationId) }.isSuccess
+                    // Background start can be refused (e.g. inexact fallback fire): fall back to a notification.
+                    if (started) return@launch
                 }
                 NotificationHelper.showIntervalDueNotification(
                     context = appContext,

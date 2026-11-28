@@ -218,7 +218,9 @@ object NotificationHelper {
         defaultQuantity: Double,
         insistent: Boolean
     ) {
-        if (!hasNotificationPermission(context)) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
         val id = IntervalReminderScheduler.requestCode(medication.id)
         val open = PendingIntent.getActivity(
             context, id,
@@ -253,15 +255,13 @@ object NotificationHelper {
 
     /** Alarm-mode channel: high importance, silent (AlarmRingService plays sound and vibration itself). */
     fun createAlarmChannel(context: Context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                ALARM_CHANNEL_ID, context.getString(R.string.alarm_channel_name), NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                setSound(null, null)
-                enableVibration(false)
-            }
-            (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
+        val channel = NotificationChannel(
+            ALARM_CHANNEL_ID, context.getString(R.string.alarm_channel_name), NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            setSound(null, null)
+            enableVibration(false)
         }
+        (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
     }
 
     /** Android 14+ asks the person to allow full-screen alerts; earlier versions always allow them. */

@@ -66,6 +66,15 @@ class AlarmActivity : ComponentActivity() {
         }
     }
 
+    private val medicationIdState = mutableStateOf<String?>(null)
+
+    /** A second alarm medication re-targets this (singleInstance) activity instead of being ignored. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra(EXTRA_MEDICATION_ID)?.let { medicationIdState.value = it }
+    }
+
     private data class AlarmState(val medication: Medication, val lastDoseMillis: Long?, val defaultQuantity: Double)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,12 +89,14 @@ class AlarmActivity : ComponentActivity() {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        val medicationId = intent.getStringExtra(EXTRA_MEDICATION_ID) ?: return finish()
+        if (intent.getStringExtra(EXTRA_MEDICATION_ID) == null) return finish()
+        medicationIdState.value = intent.getStringExtra(EXTRA_MEDICATION_ID)
         val repository = createMedicationRepository(applicationContext)
 
         setContent {
             PillMateTheme {
-                var state by remember { mutableStateOf<AlarmState?>(null) }
+                val medicationId = medicationIdState.value ?: return@PillMateTheme
+                var state by remember(medicationId) { mutableStateOf<AlarmState?>(null) }
                 LaunchedEffect(medicationId) {
                     state = withContext(Dispatchers.IO) { load(medicationId) }
                     if (state == null) finish()

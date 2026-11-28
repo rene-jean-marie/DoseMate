@@ -99,6 +99,8 @@ class AlarmRingService : Service() {
     }
 
     private fun ring(medicationId: String) {
+        val transition = ringTransition(ringingMedicationId, medicationId)
+        if (transition is RingTransition.SwitchFrom) parkAsNotification(transition.previousId)
         // Foreground first: Android requires it within seconds of startForegroundService.
         startInForeground(buildNotification(medicationId, null))
         ringingMedicationId = medicationId
@@ -113,6 +115,21 @@ class AlarmRingService : Service() {
             }
             current = medication
             if (medication != null) startInForeground(buildNotification(medicationId, medication))
+        }
+    }
+
+    /** The medication being replaced keeps a persistent insistent notification so it is not lost. */
+    private fun parkAsNotification(medicationId: String) {
+        val appContext = applicationContext
+        CoroutineScope(Dispatchers.IO).launch {
+            val db = PillMateDatabase.getInstance(appContext)
+            val medication = db.medicationDao().getMedicationById(medicationId)?.toDomain() ?: return@launch
+            val doses = db.historyDao().getAllHistory().dosesFor(medication)
+            val last = IntervalTimer.latestDoseAt(doses, medication.intervalStartedAt) ?: return@launch
+            NotificationHelper.showIntervalDueNotification(
+                appContext, medication, System.currentTimeMillis() - last.atMillis,
+                IntervalTimer.defaultQuantity(true, doses), insistent = true
+            )
         }
     }
 
