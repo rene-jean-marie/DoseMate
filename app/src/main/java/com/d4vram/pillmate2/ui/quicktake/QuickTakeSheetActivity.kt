@@ -69,11 +69,9 @@ class QuickTakeSheetActivity : AppCompatActivity() {
                 QuickTakeSheet(
                     repository = repository,
                     onTake = { medication ->
+                        repository.takeDefaultAmount(medication.id)
                         ToastNotifier.showTakeConfirmation(applicationContext, medication.name)
                         lifecycleScope.launch {
-                            repository.recordMedicationTaken(
-                                medication.id, repository.defaultQuantityFor(medication.id), customTimestamp = null
-                            )
                             // Refresca el ranking de la notif y el widget tras la toma.
                             NotificationHelper.showQuickTakeNotification(applicationContext)
                             QuickTakeWidget().updateAll(applicationContext)

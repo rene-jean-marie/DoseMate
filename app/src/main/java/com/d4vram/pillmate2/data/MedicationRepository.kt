@@ -291,6 +291,11 @@ class MedicationRepository(
         onHistoryChanged(medicationId)
     }
 
+    /** One-tap log with [defaultQuantityFor]; runs on the repository scope so it survives the caller closing. */
+    fun takeDefaultAmount(medicationId: String) {
+        scope.launch { recordMedicationTaken(medicationId, defaultQuantityFor(medicationId), customTimestamp = null) }
+    }
+
     /** Amount one-tap logging uses: the last amount for interval medications, else 1. */
     suspend fun defaultQuantityFor(medicationId: String): Double {
         val medication = medicationDao.getMedicationById(medicationId)?.toDomain() ?: return 1.0
