@@ -202,4 +202,35 @@ class CsvUtilsTest {
         }
     }
 
+
+    @Test
+    fun intervalFields_roundTrip() {
+        val medication = com.d4vram.pillmate2.model.Medication(
+            id = "m1", name = "Syrup", dose = "ml", type = "Jarabe",
+            color = androidx.compose.ui.graphics.Color.Blue, emoji = "S",
+            intervalEnabled = true, intervalMinutes = 240, alarmMode = true,
+            intervalStartedAt = 1_700_000_000_000L
+        )
+        val parsed = CsvUtils.parseCsv(CsvUtils.buildCsv(listOf(medication), emptyList()))
+        assertEquals(medication, parsed.medications.single())
+    }
+
+    @Test
+    fun oldCsvWithoutIntervalColumns_defaultsOff() {
+        val csv = """
+            # PillMate CSV v1
+            [MEDICATIONS]
+            id,name,dose,type,colorArgb,emoji,totalTaken,dailyGoal,lastTaken,sortOrder,scheduleTime,scheduleDays,photoPath,usePhotoInstead,reminderEnabled,createdAt,parentMedicationId,archived
+            med-1,Omeprazol,20mg,Cápsula,-8355712,💊,2,1,,0,,,,false,false,0,,false
+
+            [HISTORY]
+            id,medicationId,medicationName,dose,time,date,colorArgb,emoji,quantity,notes,timestampIso,audioNoteUri
+        """.trimIndent()
+
+        val med = CsvUtils.parseCsv(csv).medications.single()
+        assertEquals(false, med.intervalEnabled)
+        assertNull(med.intervalMinutes)
+        assertEquals(false, med.alarmMode)
+        assertNull(med.intervalStartedAt)
+    }
 }

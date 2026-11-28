@@ -37,7 +37,7 @@ object CsvUtils {
         val builder = StringBuilder()
         builder.appendLine(HEADER)
         builder.appendLine(SECTION_MEDICATIONS)
-        builder.appendLine("id,name,dose,type,colorArgb,emoji,totalTaken,dailyGoal,lastTaken,sortOrder,scheduleTime,scheduleDays,photoPath,usePhotoInstead,reminderEnabled,createdAt,parentMedicationId,archived")
+        builder.appendLine("id,name,dose,type,colorArgb,emoji,totalTaken,dailyGoal,lastTaken,sortOrder,scheduleTime,scheduleDays,photoPath,usePhotoInstead,reminderEnabled,createdAt,parentMedicationId,archived,intervalEnabled,intervalMinutes,alarmMode,intervalStartedAt")
         medications.forEach { medication ->
             builder.appendLine(
                 listOf(
@@ -58,7 +58,11 @@ object CsvUtils {
                     medication.reminderEnabled.toString(),
                     medication.createdAt.toString(),
                     medication.parentMedicationId.orEmpty(),
-                    medication.archived.toString()
+                    medication.archived.toString(),
+                    medication.intervalEnabled.toString(),
+                    medication.intervalMinutes?.toString().orEmpty(),
+                    medication.alarmMode.toString(),
+                    medication.intervalStartedAt?.toString().orEmpty()
                 ).joinToCsv()
             )
         }
@@ -148,7 +152,11 @@ object CsvUtils {
                     reminderEnabled = tokens.getOrNull(14 + legacyOffset)?.toBooleanStrictOrNull() ?: false,
                     createdAt = tokens.getOrNull(15 + legacyOffset)?.toLongOrNull() ?: 0L,
                     parentMedicationId = tokens.getOrNull(16 + legacyOffset)?.ifBlank { null },
-                    archived = tokens.getOrNull(17 + legacyOffset)?.toBooleanStrictOrNull() ?: false
+                    archived = tokens.getOrNull(17 + legacyOffset)?.toBooleanStrictOrNull() ?: false,
+                    intervalEnabled = tokens.getOrNull(18 + legacyOffset)?.toBooleanStrictOrNull() ?: false,
+                    intervalMinutes = tokens.getOrNull(19 + legacyOffset)?.toIntOrNull()?.takeIf { it > 0 },
+                    alarmMode = tokens.getOrNull(20 + legacyOffset)?.toBooleanStrictOrNull() ?: false,
+                    intervalStartedAt = tokens.getOrNull(21 + legacyOffset)?.toLongOrNull()
                 )
             )
             index++

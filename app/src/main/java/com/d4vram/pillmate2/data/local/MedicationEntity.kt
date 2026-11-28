@@ -27,7 +27,11 @@ data class MedicationEntity(
     @ColumnInfo(defaultValue = "NULL") val photoPath: String? = null, // 📸 Ruta de la foto del medicamento
     @ColumnInfo(defaultValue = "0") val usePhotoInstead: Boolean = false, // 🖼️ Usar foto en lugar de emoji+color
     @ColumnInfo(defaultValue = "NULL") val parentMedicationId: String? = null, // 🔗 ID del medicamento "padre"
-    @ColumnInfo(defaultValue = "0") val archived: Boolean = false // 📦 Oculto de Inicio/widget/recordatorios; historial intacto
+    @ColumnInfo(defaultValue = "0") val archived: Boolean = false, // 📦 Oculto de Inicio/widget/recordatorios; historial intacto
+    @ColumnInfo(defaultValue = "0") val intervalEnabled: Boolean = false,
+    @ColumnInfo(defaultValue = "NULL") val intervalMinutes: Int? = null,
+    @ColumnInfo(defaultValue = "0") val alarmMode: Boolean = false,
+    @ColumnInfo(defaultValue = "NULL") val intervalStartedAt: Long? = null
 )
 
 internal fun parseTimestampOrNull(timestampIso: String?): LocalDateTime? =
@@ -64,5 +68,9 @@ internal fun MedicationEntity.toDomain(
     photoPath = photoPath,
     usePhotoInstead = usePhotoInstead,
     parentMedicationId = parentMedicationId,
-    archived = archived
+    archived = archived,
+    intervalEnabled = intervalEnabled,
+    intervalMinutes = intervalMinutes,
+    alarmMode = alarmMode,
+    intervalStartedAt = intervalStartedAt
 )

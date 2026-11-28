@@ -580,7 +580,11 @@ class MedicationRepository(
         photoPath = photoPath,
         usePhotoInstead = usePhotoInstead,
         parentMedicationId = parentMedicationId,
-        archived = archived
+        archived = archived,
+        intervalEnabled = intervalEnabled,
+        intervalMinutes = intervalMinutes,
+        alarmMode = alarmMode,
+        intervalStartedAt = intervalStartedAt
     )
 
     private fun HistoryEntryEntity.toDomain(

@@ -55,4 +55,24 @@ class MigrationPathTest {
         }
         db.close()
     }
+
+    @Test fun migrate18To19_keepsRowsAndDefaultsIntervalOff() {
+        val dbName = "migration-18-19-test.db"
+        helper.createDatabase(dbName, 18).apply {
+            execSQL("INSERT INTO medications (id,name,dose,type,colorArgb,emoji,takenToday,dailyGoal,lastTaken,sortOrder) VALUES ('a','Example A','10 mg','Pastilla',0,'',3,1,NULL,0)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 19, true, PillMateDatabase.MIGRATION_18_19)
+
+        db.query("SELECT id, intervalEnabled, intervalMinutes, alarmMode, intervalStartedAt FROM medications").use { c ->
+            c.moveToNext()
+            assertEquals("a", c.getString(0))
+            assertEquals(0, c.getInt(1))
+            assertNull(c.getString(2))
+            assertEquals(0, c.getInt(3))
+            assertNull(c.getString(4))
+        }
+        db.close()
+    }
 }

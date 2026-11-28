@@ -10,7 +10,7 @@ import java.util.Locale
 
 @Database(
     entities = [MedicationEntity::class, HistoryEntryEntity::class, VoiceNoteEntity::class],
-    version = 18,
+    version = 19,
     exportSchema = true
 )
 abstract class PillMateDatabase : RoomDatabase() {
@@ -44,7 +44,8 @@ abstract class PillMateDatabase : RoomDatabase() {
                     MIGRATION_14_15,
                     MIGRATION_15_16,
                     MIGRATION_16_17,
-                    MIGRATION_17_18
+                    MIGRATION_17_18,
+                    MIGRATION_18_19
                 ).build().also { INSTANCE = it }
             }
         }
@@ -201,6 +202,16 @@ abstract class PillMateDatabase : RoomDatabase() {
         val MIGRATION_16_17 = object : Migration(16, 17) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("ALTER TABLE medications ADD COLUMN archived INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        val MIGRATION_18_19 = object : Migration(18, 19) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                // Temporizador por intervalo tras la última toma + modo alarma
+                database.execSQL("ALTER TABLE medications ADD COLUMN intervalEnabled INTEGER NOT NULL DEFAULT 0")
+                database.execSQL("ALTER TABLE medications ADD COLUMN intervalMinutes INTEGER DEFAULT NULL")
+                database.execSQL("ALTER TABLE medications ADD COLUMN alarmMode INTEGER NOT NULL DEFAULT 0")
+                database.execSQL("ALTER TABLE medications ADD COLUMN intervalStartedAt INTEGER DEFAULT NULL")
             }
         }
 
