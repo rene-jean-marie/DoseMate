@@ -157,7 +157,8 @@ private object QuickTakeWidgetRepository {
     }
 
     suspend fun takeMedication(context: Context, medicationId: String) = withContext(Dispatchers.IO) {
-        createMedicationRepository(context).recordMedicationTaken(medicationId, quantity = 1.0, customTimestamp = null)
+        val repository = createMedicationRepository(context)
+        repository.recordMedicationTaken(medicationId, repository.defaultQuantityFor(medicationId), customTimestamp = null)
     }
 }
 

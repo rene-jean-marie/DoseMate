@@ -7,13 +7,10 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import com.d4vram.pillmate2.MainActivity
-import com.d4vram.pillmate2.data.local.HistoryEntryEntity
+import com.d4vram.pillmate2.data.local.dosesFor
 import com.d4vram.pillmate2.data.local.PillMateDatabase
-import com.d4vram.pillmate2.data.local.parseTimestampOrNull
 import com.d4vram.pillmate2.data.local.toDomain
 import com.d4vram.pillmate2.model.Medication
-import com.d4vram.pillmate2.utils.DoseRef
-import java.time.ZoneId
 
 /**
  * Interval timer: one alarm per medication, due N minutes after its latest logged dose.
@@ -35,7 +32,7 @@ object IntervalReminderScheduler {
             cancel(appContext, medicationId)
             return
         }
-        val doses = dosesFor(medication, db.historyDao().getAllHistory())
+        val doses = db.historyDao().getAllHistory().dosesFor(medication)
         when (val decision = decideInterval(medication, doses, System.currentTimeMillis())) {
             IntervalDecision.Cancel -> cancel(appContext, medicationId)
             is IntervalDecision.ScheduleAt -> schedule(appContext, medication, decision.triggerAtMillis)
@@ -51,16 +48,6 @@ object IntervalReminderScheduler {
     fun snooze(context: Context, medicationId: String, alarmMode: Boolean, minutes: Int = SNOOZE_MINUTES) {
         setAlarm(context.applicationContext, medicationId, alarmMode, System.currentTimeMillis() + minutes * 60_000L)
     }
-
-    /** Doses of this medication (by id, or legacy rows matched by name). */
-    internal fun dosesFor(medication: Medication, history: List<HistoryEntryEntity>): List<DoseRef> =
-        history
-            .filter { it.medicationId == medication.id || (it.medicationId.isBlank() && it.medicationName == medication.name) }
-            .mapNotNull { entry ->
-                parseTimestampOrNull(entry.timestampIso)?.let { at ->
-                    DoseRef(entry.id, at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), entry.quantity)
-                }
-            }
 
     private fun schedule(context: Context, medication: Medication, triggerAt: Long) {
         setAlarm(context, medication.id, medication.alarmMode, triggerAt)

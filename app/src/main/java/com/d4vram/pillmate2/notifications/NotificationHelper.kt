@@ -2,6 +2,7 @@ package com.d4vram.pillmate2.notifications
 
 import android.Manifest
 import android.app.AlarmManager
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -16,6 +17,9 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.d4vram.pillmate2.MainActivity
 import com.d4vram.pillmate2.R
+import com.d4vram.pillmate2.model.Medication
+import com.d4vram.pillmate2.utils.IntervalTimer
+import com.d4vram.pillmate2.utils.formatQuantity
 
 /**
  * Helper para gestionar notificaciones de recordatorios de medicamentos.
@@ -200,6 +204,50 @@ object NotificationHelper {
             medicationId.hashCode(), // ID único para esta notificación
             notification
         )
+    }
+
+    /**
+     * Interval timer is due: "<emoji> <name> · due", "4 h 0 min since last dose", action "Take 1.2".
+     * [insistent] repeats the sound until touched (alarm-mode fallback without full-screen permission).
+     */
+    fun showIntervalDueNotification(
+        context: Context,
+        medication: Medication,
+        elapsedMillis: Long,
+        defaultQuantity: Double,
+        insistent: Boolean
+    ) {
+        if (!hasNotificationPermission(context)) return
+        val id = IntervalReminderScheduler.requestCode(medication.id)
+        val open = PendingIntent.getActivity(
+            context, id,
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                putExtra("medicationId", medication.id)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val take = PendingIntent.getBroadcast(
+            context, id + 1,
+            Intent(context, MarkTakenReceiver::class.java).apply {
+                action = MarkTakenReceiver.ACTION_MARK_TAKEN
+                putExtra(MarkTakenReceiver.EXTRA_MEDICATION_ID, medication.id)
+                putExtra(MarkTakenReceiver.EXTRA_MEDICATION_NAME, medication.name)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.interval_due_title, medication.emoji, medication.name))
+            .setContentText(context.getString(R.string.interval_due_text, IntervalTimer.formatDuration(elapsedMillis)))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(if (insistent) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setContentIntent(open)
+            .addAction(R.drawable.ic_check, context.getString(R.string.interval_take_amount, formatQuantity(defaultQuantity)), take)
+            .build()
+        if (insistent) notification.flags = notification.flags or Notification.FLAG_INSISTENT
+        NotificationManagerCompat.from(context).notify(id, notification)
     }
 
     /** Clears the interval due notification of one medication. */

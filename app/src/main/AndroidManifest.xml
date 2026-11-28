@@ -80,7 +80,7 @@
             android:name=".notifications.ReminderReceiver"
             android:exported="false" />
 
-        <!-- Temporizador por intervalo: N h tras la última toma -->
+        <!-- Interval timer: N h after the last dose -->
         <receiver
             android:name=".notifications.IntervalDueReceiver"
             android:exported="false" />

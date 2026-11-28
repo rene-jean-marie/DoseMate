@@ -827,6 +827,9 @@
     <string name="notif_quick_take_text">Tap to log a dose</string>
     <string name="notif_reminder_title">%1$s Time to take %2$s</string>
     <string name="notif_take_now">Take now</string>
+    <string name="interval_due_title">%1$s %2$s · due</string>
+    <string name="interval_due_text">%s since last dose</string>
+    <string name="interval_take_amount">Take %s</string>
     <string name="notif_dose_logged">Dose logged ✓</string>
     <string name="notif_dose_logged_named">Dose logged ✓ · %1$s</string>
 

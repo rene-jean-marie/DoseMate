@@ -64,4 +64,11 @@ class IntervalDecisionTest {
         val after = decideInterval(med.copy(intervalMinutes = 360), doses, t) as IntervalDecision.ScheduleAt
         assertEquals(2 * hour, after.triggerAtMillis - before.triggerAtMillis)
     }
+
+    @Test
+    fun isDue_onlyWhenTriggerReached() {
+        assertEquals(true, isDue(IntervalDecision.ScheduleAt(t + 1_000L), t))
+        assertEquals(false, isDue(IntervalDecision.ScheduleAt(t + 2 * hour), t)) // stale alarm after a newer dose
+        assertEquals(false, isDue(IntervalDecision.Cancel, t))
+    }
 }

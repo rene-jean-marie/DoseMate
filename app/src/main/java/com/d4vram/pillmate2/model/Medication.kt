@@ -26,8 +26,8 @@ data class Medication(
     val lastTakenTimestamp: Long? = null, // 🕒 Timestamp real de la última toma (para ordenar)
     val parentMedicationId: String? = null, // 🔗 ID del medicamento "padre" para agrupar en estadísticas
     val archived: Boolean = false, // 📦 Archivado: fuera de Inicio, widget y recordatorios; historial intacto
-    val intervalEnabled: Boolean = false, // ⏱️ Temporizador "N h tras la última toma" encendido
-    val intervalMinutes: Int? = null, // ⏱️ Espera tras cada toma
-    val alarmMode: Boolean = false, // ⏰ Alarma que suena hasta responder
-    val intervalStartedAt: Long? = null // ⏱️ Momento (epoch ms) en que se encendió el temporizador
+    val intervalEnabled: Boolean = false, // ⏱️ "Remind me N h after my last dose" timer is on
+    val intervalMinutes: Int? = null, // ⏱️ Wait after each dose
+    val alarmMode: Boolean = false, // ⏰ Alarm rings until answered
+    val intervalStartedAt: Long? = null // ⏱️ When (epoch ms) the timer was switched on
 )

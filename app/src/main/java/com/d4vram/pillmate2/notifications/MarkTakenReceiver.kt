@@ -44,10 +44,12 @@ class MarkTakenReceiver : BroadcastReceiver() {
         val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                createMedicationRepository(appContext).recordMedicationTaken(medicationId, quantity = 1.0, customTimestamp = null)
+                val repository = createMedicationRepository(appContext)
+                repository.recordMedicationTaken(medicationId, repository.defaultQuantityFor(medicationId), customTimestamp = null)
 
                 // Cerrar la notificación que disparó esta acción.
                 NotificationHelper.cancelNotification(appContext, medicationId)
+                NotificationHelper.cancelIntervalNotification(appContext, medicationId)
 
                 // Mantener el widget en sync con la nueva toma.
                 QuickTakeWidget().updateAll(appContext)

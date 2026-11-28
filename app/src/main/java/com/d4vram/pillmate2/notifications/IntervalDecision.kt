@@ -24,3 +24,10 @@ fun decideInterval(med: Medication, doses: List<DoseRef>, nowMillis: Long): Inte
     val due = IntervalTimer.dueAt(last.atMillis, minutes)
     return IntervalDecision.ScheduleAt(if (due <= nowMillis) nowMillis + PAST_DUE_DELAY_MS else due)
 }
+
+/** Slack so an alarm delivered a little early still counts as due. */
+internal const val DUE_SLACK_MS = 60_000L
+
+/** True when the alarm that just fired is really due; false for a stale alarm (e.g. a newer dose was logged). */
+fun isDue(decision: IntervalDecision, nowMillis: Long): Boolean =
+    decision is IntervalDecision.ScheduleAt && decision.triggerAtMillis <= nowMillis + DUE_SLACK_MS

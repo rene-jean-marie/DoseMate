@@ -207,7 +207,7 @@ abstract class PillMateDatabase : RoomDatabase() {
 
         val MIGRATION_18_19 = object : Migration(18, 19) {
             override fun migrate(database: SupportSQLiteDatabase) {
-                // Temporizador por intervalo tras la última toma + modo alarma
+                // Interval timer after the last dose + alarm mode
                 database.execSQL("ALTER TABLE medications ADD COLUMN intervalEnabled INTEGER NOT NULL DEFAULT 0")
                 database.execSQL("ALTER TABLE medications ADD COLUMN intervalMinutes INTEGER DEFAULT NULL")
                 database.execSQL("ALTER TABLE medications ADD COLUMN alarmMode INTEGER NOT NULL DEFAULT 0")

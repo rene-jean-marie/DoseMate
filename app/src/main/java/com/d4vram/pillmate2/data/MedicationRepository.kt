@@ -9,6 +9,8 @@ import com.d4vram.pillmate2.data.local.MedicationEntity
 import com.d4vram.pillmate2.data.local.PillMateDatabase
 import com.d4vram.pillmate2.data.local.parseTimestampOrNull
 import com.d4vram.pillmate2.data.local.toDomain
+import com.d4vram.pillmate2.data.local.dosesFor
+import com.d4vram.pillmate2.utils.IntervalTimer
 import com.d4vram.pillmate2.model.HistoryEntry
 import com.d4vram.pillmate2.model.withoutArchived
 import com.d4vram.pillmate2.model.Medication
@@ -287,6 +289,15 @@ class MedicationRepository(
     suspend fun setArchived(medicationId: String, archived: Boolean) {
         medicationDao.setArchived(medicationId, archived)
         onHistoryChanged(medicationId)
+    }
+
+    /** Amount one-tap logging uses: the last amount for interval medications, else 1. */
+    suspend fun defaultQuantityFor(medicationId: String): Double {
+        val medication = medicationDao.getMedicationById(medicationId)?.toDomain() ?: return 1.0
+        return IntervalTimer.defaultQuantity(
+            medication.intervalEnabled,
+            historyDao.getAllHistory().dosesFor(medication)
+        )
     }
 
     /** On: timer counts from the first dose logged from now. Off: cancels any pending reminder or alarm. */
