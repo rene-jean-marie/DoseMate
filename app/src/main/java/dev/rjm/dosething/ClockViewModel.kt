@@ -10,6 +10,10 @@ import dev.rjm.dosething.clock.Patterns
 import dev.rjm.dosething.data.DoseEvent
 import dev.rjm.dosething.data.DoseRepository
 import dev.rjm.dosething.data.ProfileRepository
+import dev.rjm.dosething.data.exporter.DoseCsvWriter
+import dev.rjm.dosething.data.importer.DoseCsvReader
+import dev.rjm.dosething.data.importer.ImportMapping
+import dev.rjm.dosething.data.importer.ParsedImport
 import dev.rjm.dosething.data.toDose
 import dev.rjm.dosething.history.Compliance
 import dev.rjm.dosething.history.DepthBucket
@@ -42,7 +46,15 @@ sealed interface Nav {
     data object Clock : Nav
     data object History : Nav
     data object Stats : Nav
+    data object Import : Nav
     data class Session(val substance: Substance, val key: Long) : Nav
+}
+
+sealed interface ImportState {
+    data object Idle : ImportState
+    data class Review(val parsed: ParsedImport, val mapping: ImportMapping) : ImportState
+    data class Done(val imported: Int, val skipped: Int) : ImportState
+    data class Failed(val message: String) : ImportState
 }
 
 data class SubstanceUi(
@@ -74,6 +86,7 @@ data class ClockUi(
     val sessions: Map<Substance, List<Session>> = emptyMap(),
     val stats: Map<Substance, StatsUi> = emptyMap(),
     val openSession: Session? = null,
+    val import: ImportState = ImportState.Idle,
 )
 
 private data class Core(
@@ -97,6 +110,7 @@ class ClockViewModel(
     private val undo = MutableStateFlow<UndoEntry?>(null)
     private val sheet = MutableStateFlow<Sheet>(Sheet.None)
     private val nav = MutableStateFlow<Nav>(Nav.Clock)
+    private val importing = MutableStateFlow<ImportState>(ImportState.Idle)
     private var undoJob: Job? = null
 
     private val core = combine(ticker, repository.observeAll(), profiles.observe()) { now, events, profileMap ->
@@ -106,10 +120,17 @@ class ClockViewModel(
     val ui: StateFlow<ClockUi> = core
         .combine(undo) { core, undoEvent -> core to undoEvent }
         .combine(sheet) { pair, openSheet -> Triple(pair.first, pair.second, openSheet) }
-        .combine(nav) { triple, destination -> render(triple.first, triple.second, triple.third, destination) }
+        .combine(nav) { triple, destination -> triple to destination }
+        .combine(importing) { pair, importState -> render(pair.first.first, pair.first.second, pair.first.third, pair.second, importState) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyClock())
 
-    private fun render(core: Core, undoEvent: UndoEntry?, openSheet: Sheet, destination: Nav): ClockUi {
+    private fun render(
+        core: Core,
+        undoEvent: UndoEntry?,
+        openSheet: Sheet,
+        destination: Nav,
+        importState: ImportState,
+    ): ClockUi {
         val bySubstance = core.events.groupBy { it.substance }
         val cards = Substance.ordered().map { substance ->
             val own = bySubstance[substance.name].orEmpty()
@@ -152,6 +173,7 @@ class ClockViewModel(
             sessions = sessions,
             stats = stats,
             openSession = open,
+            import = importState,
         )
     }
 
@@ -235,6 +257,39 @@ class ClockViewModel(
     fun resetProfile(substance: Substance) {
         viewModelScope.launch { profiles.reset(substance) }
     }
+
+    fun reviewImport(text: String) {
+        val parsed = DoseCsvReader.parse(text)
+        importing.value = parsed.fold(
+            onSuccess = { ImportState.Review(it, ImportMapping.guess(it.names)) },
+            onFailure = { ImportState.Failed(it.message ?: "could not read the file") },
+        )
+        nav.value = Nav.Import
+    }
+
+    fun mapName(name: String, substance: Substance?) {
+        val state = importing.value as? ImportState.Review ?: return
+        importing.value = state.copy(mapping = state.mapping.with(name, substance))
+    }
+
+    fun commitImport() {
+        val state = importing.value as? ImportState.Review ?: return
+        viewModelScope.launch {
+            val accepted = state.mapping.accepted(state.parsed.doses)
+            val written = repository.importDoses(accepted)
+            // stay on the screen: the summary is the only confirmation the user gets
+            importing.value = ImportState.Done(
+                imported = written,
+                skipped = state.parsed.doses.size - written + state.parsed.skippedRows,
+            )
+        }
+    }
+
+    fun resetImport() {
+        importing.value = ImportState.Idle
+    }
+
+    suspend fun exportCsv(): String = DoseCsvWriter.write(repository.allForExport())
 
     fun seedDemo() {
         viewModelScope.launch { repository.seedDemo() }

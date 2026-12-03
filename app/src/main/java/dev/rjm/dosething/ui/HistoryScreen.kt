@@ -40,6 +40,7 @@ fun HistoryScreen(
     ui: ClockUi,
     onOpen: (Substance, Long) -> Unit,
     onSeedDemo: () -> Unit,
+    onImport: () -> Unit,
 ) {
     val substance = when (val nav = ui.nav) {
         is dev.rjm.dosething.Nav.History -> dev.rjm.dosething.Nav.History
@@ -54,8 +55,11 @@ fun HistoryScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (ui.sessions.values.sumOf { it.size } <= 1) {
-                TextButton(onClick = onSeedDemo) { Text("load demo history") }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (ui.sessions.values.sumOf { it.size } <= 1) {
+                    TextButton(onClick = onSeedDemo) { Text("load demo history") }
+                }
+                TextButton(onClick = onImport) { Text("import / export") }
             }
             Spacer(Modifier.height(12.dp))
         }

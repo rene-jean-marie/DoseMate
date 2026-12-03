@@ -5,6 +5,7 @@ import dev.rjm.dosething.model.DoseSource
 import dev.rjm.dosething.model.Route
 import dev.rjm.dosething.model.Substance
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 class DoseRepository(
     private val dao: DoseDao,
@@ -33,6 +34,25 @@ class DoseRepository(
     suspend fun latestFor(substance: Substance): DoseEvent? = dao.latestFor(substance.name)
 
     suspend fun undo(id: Long) = dao.delete(id)
+
+    /** Writes imported rows; returns how many landed. */
+    suspend fun importDoses(accepted: List<Pair<Substance, dev.rjm.dosething.data.importer.ImportedDose>>): Int {
+        accepted.forEach { (substance, dose) ->
+            dao.insert(
+                DoseEvent(
+                    substance = substance.name,
+                    route = substance.defaultRoute.name,
+                    amount = dose.amount,
+                    at = dose.at,
+                    source = dev.rjm.dosething.model.DoseSource.RESTORED.name,
+                    note = dose.note.takeIf { it.isNotBlank() },
+                ),
+            )
+        }
+        return accepted.size
+    }
+
+    suspend fun allForExport(): List<DoseEvent> = dao.observeSince(0).first()
 
     suspend fun shiftTime(id: Long, at: Long) = dao.updateTime(id, at)
 

@@ -20,11 +20,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.rjm.dosething.model.Substance
 import dev.rjm.dosething.notify.ClockService
 import dev.rjm.dosething.ui.ClockScreen
 import dev.rjm.dosething.ui.HistoryScreen
+import dev.rjm.dosething.ui.ImportScreen
 import dev.rjm.dosething.ui.SessionScreen
 import dev.rjm.dosething.ui.StatsScreen
 import dev.rjm.dosething.ui.theme.DoseTheme
@@ -35,6 +40,32 @@ class MainActivity : ComponentActivity() {
 
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    private var vmRef: ClockViewModel? = null
+
+    private val openCsv = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val vm = vmRef ?: return@registerForActivityResult
+        uri ?: return@registerForActivityResult
+        lifecycleScope.launch(Dispatchers.IO) {
+            val text = runCatching {
+                contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+            }.getOrNull()
+            withContext(Dispatchers.Main) {
+                if (text == null) vm.reviewImport("") else vm.reviewImport(text)
+            }
+        }
+    }
+
+    private val createCsv = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        val vm = vmRef ?: return@registerForActivityResult
+        uri ?: return@registerForActivityResult
+        lifecycleScope.launch(Dispatchers.IO) {
+            val csv = vm.exportCsv()
+            runCatching {
+                contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(csv) }
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -48,6 +79,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             DoseTheme {
                 val vm: ClockViewModel = viewModel(factory = ClockViewModel.factory(container))
+                vmRef = vm
                 val ui by vm.ui.collectAsStateWithLifecycle()
                 ViewModelHolder.register(vm)
 
@@ -56,7 +88,12 @@ class MainActivity : ComponentActivity() {
                     vm.openSheet(Sheet.Amount(substance))
                 }
 
-                AppShell(ui = ui, vm = vm)
+                AppShell(
+                    ui = ui,
+                    vm = vm,
+                    onPickFile = { openCsv.launch(arrayOf("*/*")) },
+                    onExport = { createCsv.launch("dosemate-export.csv") },
+                )
             }
         }
     }
@@ -96,7 +133,12 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun AppShell(ui: ClockUi, vm: ClockViewModel) {
+private fun AppShell(
+    ui: ClockUi,
+    vm: ClockViewModel,
+    onPickFile: () -> Unit,
+    onExport: () -> Unit,
+) {
     val nav = ui.nav
     Scaffold(
         bottomBar = {
@@ -141,10 +183,20 @@ private fun AppShell(ui: ClockUi, vm: ClockViewModel) {
 
                 is Nav.Stats -> StatsScreen(ui)
 
+                is Nav.Import -> ImportScreen(
+                    state = ui.import,
+                    onPickFile = onPickFile,
+                    onMap = vm::mapName,
+                    onCommit = vm::commitImport,
+                    onExport = onExport,
+                    onReset = vm::resetImport,
+                )
+
                 is Nav.History -> HistoryScreen(
                     ui = ui,
                     onOpen = { substance, key -> vm.go(Nav.Session(substance, key)) },
                     onSeedDemo = vm::seedDemo,
+                    onImport = { vm.go(Nav.Import) },
                 )
 
                 is Nav.Clock -> ClockScreen(

@@ -66,7 +66,11 @@ session totals, weekly median gap, dose-hour heatmap, session start drift, amoun
 recovery between sessions. Every dose records how it was logged. Long-press the title or use the
 button on an empty history to load demo data.
 
-Not yet: CSV import/export.
+Milestone 5: CSV crossover. Reads an old PillMate `[HISTORY]` export or this app's own export,
+with a review screen that shows the row count, date range and per-name substance mapping before
+anything is written; unmapped names are skipped, unreadable rows are counted. Notes are carried.
+Export writes the same re-importable format. Imports are additive, so the same file twice doubles
+the data.
 
 `legacy/` holds the previous PillMate-based app, kept for reference and not part of the build.
 
