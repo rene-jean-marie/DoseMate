@@ -56,3 +56,8 @@ CLAUDE.md
 .superpowers/
 tools.jsonl
 
+
+# Gradle build outputs
+build/
+*/build/
+app/schemas/*.json.tmp

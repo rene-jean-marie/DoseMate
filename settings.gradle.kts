@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "PillMate"
+rootProject.name = "DoseMate"
 include(":app")
