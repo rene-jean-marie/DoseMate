@@ -35,6 +35,11 @@ class DoseRepository(
 
     suspend fun undo(id: Long) = dao.delete(id)
 
+    suspend fun clearAll() {
+        dao.deleteAll()
+        prefs.edit().putBoolean(KEY_SEEDED, true).apply()
+    }
+
     /** Writes imported rows; returns how many landed. */
     suspend fun importDoses(accepted: List<Pair<Substance, dev.rjm.dosething.data.importer.ImportedDose>>): Int {
         accepted.forEach { (substance, dose) ->

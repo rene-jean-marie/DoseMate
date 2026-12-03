@@ -70,7 +70,8 @@ Milestone 5: CSV crossover. Reads an old PillMate `[HISTORY]` export or this app
 with a review screen that shows the row count, date range and per-name substance mapping before
 anything is written; unmapped names are skipped, unreadable rows are counted. Notes are carried.
 Export writes the same re-importable format. Imports are additive, so the same file twice doubles
-the data.
+the data. A clear section deletes every dose (or every dose and the profiles) behind a
+confirmation that says what is derived and lost.
 
 `legacy/` holds the previous PillMate-based app, kept for reference and not part of the build.
 

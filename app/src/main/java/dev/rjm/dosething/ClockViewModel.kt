@@ -87,6 +87,7 @@ data class ClockUi(
     val stats: Map<Substance, StatsUi> = emptyMap(),
     val openSession: Session? = null,
     val import: ImportState = ImportState.Idle,
+    val doseCount: Int = 0,
 )
 
 private data class Core(
@@ -174,6 +175,7 @@ class ClockViewModel(
             stats = stats,
             openSession = open,
             import = importState,
+            doseCount = sessions.values.sumOf { list -> list.sumOf { it.count } },
         )
     }
 
@@ -290,6 +292,15 @@ class ClockViewModel(
     }
 
     suspend fun exportCsv(): String = DoseCsvWriter.write(repository.allForExport())
+
+    fun clearAll(includingSettings: Boolean) {
+        viewModelScope.launch {
+            repository.clearAll()
+            if (includingSettings) profiles.resetAll()
+            importing.value = ImportState.Idle
+            nav.value = Nav.Clock
+        }
+    }
 
     fun seedDemo() {
         viewModelScope.launch { repository.seedDemo() }

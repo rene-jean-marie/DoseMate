@@ -21,4 +21,8 @@ class ProfileRepository(private val dao: ProfileDao) {
     suspend fun save(profile: Profile) = dao.upsert(profile.toEntity())
 
     suspend fun reset(substance: Substance) = dao.upsert(substance.defaults().toEntity())
+
+    suspend fun resetAll() {
+        Substance.ordered().forEach { dao.upsert(it.defaults().toEntity()) }
+    }
 }

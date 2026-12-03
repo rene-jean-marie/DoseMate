@@ -10,13 +10,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -31,12 +38,15 @@ import dev.rjm.dosething.model.formatAmount
 @Composable
 fun ImportScreen(
     state: ImportState,
+    doseCount: Int,
     onPickFile: () -> Unit,
     onMap: (String, Substance?) -> Unit,
     onCommit: () -> Unit,
     onExport: () -> Unit,
     onReset: () -> Unit,
+    onClearAll: (Boolean) -> Unit,
 ) {
+    var confirming by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -160,6 +170,53 @@ fun ImportScreen(
                 )
             }
         }
+
+        Spacer(Modifier.height(28.dp))
+        HorizontalDivider()
+        Spacer(Modifier.height(14.dp))
+        Text("Clear", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(
+            "$doseCount dose${if (doseCount == 1) "" else "s"} in the database",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = { confirming = true },
+            enabled = doseCount > 0,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Delete all doses")
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+
+    if (confirming) {
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text("Delete all $doseCount doses?") },
+            text = {
+                Text(
+                    "Sessions, patterns and stats are derived from the doses, so they go too. " +
+                        "Your window and usual dose stay. Export first if you want a copy.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirming = false
+                    onClearAll(false)
+                }) { Text("Delete doses") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        confirming = false
+                        onClearAll(true)
+                    }) { Text("Delete and reset settings") }
+                    TextButton(onClick = { confirming = false }) { Text("Cancel") }
+                }
+            },
+        )
     }
 }
 

@@ -27,6 +27,9 @@ interface DoseDao {
     @Query("DELETE FROM dose_event WHERE id = :id")
     suspend fun delete(id: Long)
 
+    @Query("DELETE FROM dose_event")
+    suspend fun deleteAll()
+
     @Query("UPDATE dose_event SET at = :at WHERE id = :id")
     suspend fun updateTime(id: Long, at: Long)
 

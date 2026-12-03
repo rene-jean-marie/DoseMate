@@ -185,11 +185,13 @@ private fun AppShell(
 
                 is Nav.Import -> ImportScreen(
                     state = ui.import,
+                    doseCount = ui.doseCount,
                     onPickFile = onPickFile,
                     onMap = vm::mapName,
                     onCommit = vm::commitImport,
                     onExport = onExport,
                     onReset = vm::resetImport,
+                    onClearAll = vm::clearAll,
                 )
 
                 is Nav.History -> HistoryScreen(
