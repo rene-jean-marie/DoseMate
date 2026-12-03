@@ -9,13 +9,24 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.rjm.dosething.model.Substance
 import dev.rjm.dosething.notify.ClockService
 import dev.rjm.dosething.ui.ClockScreen
+import dev.rjm.dosething.ui.HistoryScreen
+import dev.rjm.dosething.ui.SessionScreen
+import dev.rjm.dosething.ui.StatsScreen
 import dev.rjm.dosething.ui.theme.DoseTheme
 
 class MainActivity : ComponentActivity() {
@@ -45,17 +56,7 @@ class MainActivity : ComponentActivity() {
                     vm.openSheet(Sheet.Amount(substance))
                 }
 
-                ClockScreen(
-                    ui = ui,
-                    onLog = vm::log,
-                    onDelete = vm::delete,
-                    onUndo = vm::undoLast,
-                    onDismissUndo = vm::dismissUndo,
-                    onRoute = vm::setRoute,
-                    onOpenSheet = vm::openSheet,
-                    onSaveProfile = vm::saveProfile,
-                    onResetProfile = vm::resetProfile,
-                )
+                AppShell(ui = ui, vm = vm)
             }
         }
     }
@@ -63,10 +64,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        substanceFrom(intent)?.let { substance ->
-            // The view model survives; ask it to reopen the sheet.
-            ViewModelHolder.open(substance)
-        }
+        substanceFrom(intent)?.let { ViewModelHolder.open(it) }
     }
 
     private fun askForNotifications() {
@@ -90,7 +88,77 @@ class MainActivity : ComponentActivity() {
             }
 
             fun open(substance: Substance) {
+                vm?.go(Nav.Clock)
                 vm?.openSheet(Sheet.Amount(substance))
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppShell(ui: ClockUi, vm: ClockViewModel) {
+    val nav = ui.nav
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = nav is Nav.Clock,
+                    onClick = { vm.go(Nav.Clock) },
+                    icon = { Text("◷") },
+                    label = { Text("Clock") },
+                )
+                NavigationBarItem(
+                    selected = nav is Nav.History || nav is Nav.Session,
+                    onClick = { vm.go(Nav.History) },
+                    icon = { Text("▤") },
+                    label = { Text("History") },
+                )
+                NavigationBarItem(
+                    selected = nav is Nav.Stats,
+                    onClick = { vm.go(Nav.Stats) },
+                    icon = { Text("◑") },
+                    label = { Text("Stats") },
+                )
+            }
+        },
+    ) { padding ->
+        Box(modifier = Modifier.padding(padding)) {
+            when (nav) {
+                is Nav.Session -> {
+                    val session = ui.openSession
+                    val card = ui.cards.firstOrNull { it.substance == (session?.substance) }
+                    if (session != null && card != null) {
+                        SessionScreen(
+                            session = session,
+                            profile = card.profile,
+                            now = ui.now,
+                            onBack = { vm.go(Nav.History) },
+                            onDelete = { id, amount, at -> vm.delete(session.substance, id, amount, at) },
+                            onShift = vm::shiftDose,
+                        )
+                    }
+                }
+
+                is Nav.Stats -> StatsScreen(ui)
+
+                is Nav.History -> HistoryScreen(
+                    ui = ui,
+                    onOpen = { substance, key -> vm.go(Nav.Session(substance, key)) },
+                    onSeedDemo = vm::seedDemo,
+                )
+
+                is Nav.Clock -> ClockScreen(
+                    ui = ui,
+                    onLog = vm::log,
+                    onDelete = vm::delete,
+                    onUndo = vm::undoLast,
+                    onDismissUndo = vm::dismissUndo,
+                    onRoute = vm::setRoute,
+                    onOpenSheet = vm::openSheet,
+                    onSaveProfile = vm::saveProfile,
+                    onResetProfile = vm::resetProfile,
+                    onSeedDemo = vm::seedDemo,
+                )
             }
         }
     }

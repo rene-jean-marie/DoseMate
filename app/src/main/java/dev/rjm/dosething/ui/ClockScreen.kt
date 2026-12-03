@@ -46,10 +46,11 @@ import dev.rjm.dosething.model.Route
 import dev.rjm.dosething.model.Substance
 import dev.rjm.dosething.model.formatAmount
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ClockScreen(
     ui: ClockUi,
-    onLog: (Substance, Double) -> Unit,
+    onLog: (Substance, Double, dev.rjm.dosething.model.DoseSource) -> Unit,
     onDelete: (Substance, Long, Double, Long) -> Unit,
     onUndo: () -> Unit,
     onDismissUndo: () -> Unit,
@@ -57,6 +58,7 @@ fun ClockScreen(
     onOpenSheet: (Sheet) -> Unit,
     onSaveProfile: (dev.rjm.dosething.model.Profile) -> Unit,
     onResetProfile: (Substance) -> Unit,
+    onSeedDemo: () -> Unit,
 ) {
     Scaffold { padding ->
         Box(
@@ -71,7 +73,12 @@ fun ClockScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text("DoseMate", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "DoseMate",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.combinedClickable(onClick = {}, onLongClick = onSeedDemo),
+                )
                 Text(
                     "last dose · how long ago · when you may go again",
                     style = MaterialTheme.typography.bodySmall,
@@ -82,7 +89,7 @@ fun ClockScreen(
                     SubstanceCard(
                         ui = card,
                         now = ui.now,
-                        onLog = { amount -> onLog(card.substance, amount) },
+                        onLog = { amount -> onLog(card.substance, amount, dev.rjm.dosething.model.DoseSource.REPEAT) },
                         onDelete = onDelete,
                         onRoute = { route -> onRoute(card.substance, route) },
                         onDifferent = { onOpenSheet(Sheet.Amount(card.substance)) },
@@ -129,7 +136,7 @@ fun ClockScreen(
                 initial = card?.patterns?.usualDose ?: card?.profile?.usualDose ?: sheet.substance.usualDose,
                 onDismiss = { onOpenSheet(Sheet.None) },
                 onLog = { amount ->
-                    onLog(sheet.substance, amount)
+                    onLog(sheet.substance, amount, dev.rjm.dosething.model.DoseSource.CHOSEN)
                     onOpenSheet(Sheet.None)
                 },
             )

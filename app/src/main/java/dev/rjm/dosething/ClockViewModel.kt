@@ -11,6 +11,13 @@ import dev.rjm.dosething.data.DoseEvent
 import dev.rjm.dosething.data.DoseRepository
 import dev.rjm.dosething.data.ProfileRepository
 import dev.rjm.dosething.data.toDose
+import dev.rjm.dosething.history.Compliance
+import dev.rjm.dosething.history.DepthBucket
+import dev.rjm.dosething.history.Session
+import dev.rjm.dosething.history.SessionStat
+import dev.rjm.dosething.history.StatsEngine
+import dev.rjm.dosething.history.toSessions
+import dev.rjm.dosething.model.DoseSource
 import dev.rjm.dosething.model.Profile
 import dev.rjm.dosething.model.Route
 import dev.rjm.dosething.model.Substance
@@ -31,12 +38,28 @@ sealed interface Sheet {
     data object None : Sheet
 }
 
+sealed interface Nav {
+    data object Clock : Nav
+    data object History : Nav
+    data object Stats : Nav
+    data class Session(val substance: Substance, val key: Long) : Nav
+}
+
 data class SubstanceUi(
     val substance: Substance,
     val profile: Profile,
     val state: ClockState,
     val patterns: Patterns,
     val last: DoseEvent?,
+)
+
+data class StatsUi(
+    val compliance: Compliance,
+    val depth: List<DepthBucket>,
+    val sessions: List<SessionStat>,
+    val nightSessions: Int,
+    val amounts: List<Pair<Int, Double>>,
+    val recovery: List<Double>,
 )
 
 /** [restore] true when the bar offers to put a deleted dose back, false when it undoes a log. */
@@ -47,6 +70,16 @@ data class ClockUi(
     val cards: List<SubstanceUi>,
     val undo: UndoEntry?,
     val sheet: Sheet = Sheet.None,
+    val nav: Nav = Nav.Clock,
+    val sessions: Map<Substance, List<Session>> = emptyMap(),
+    val stats: Map<Substance, StatsUi> = emptyMap(),
+    val openSession: Session? = null,
+)
+
+private data class Core(
+    val now: Long,
+    val events: List<DoseEvent>,
+    val profiles: Map<Substance, Profile>,
 )
 
 class ClockViewModel(
@@ -63,40 +96,69 @@ class ClockViewModel(
 
     private val undo = MutableStateFlow<UndoEntry?>(null)
     private val sheet = MutableStateFlow<Sheet>(Sheet.None)
+    private val nav = MutableStateFlow<Nav>(Nav.Clock)
     private var undoJob: Job? = null
 
-    val ui: StateFlow<ClockUi> =
-        combine(
-            ticker,
-            repository.observeAll(),
-            profiles.observe(),
-            undo,
-            sheet,
-        ) { now, events, profileMap, undoEvent, openSheet ->
-            val bySubstance = events.groupBy { it.substance }
-            val cards = Substance.ordered().map { substance ->
-                val own = bySubstance[substance.name].orEmpty()
-                val profile = profileMap[substance] ?: substance.defaults()
-                SubstanceUi(
-                    substance = substance,
-                    profile = profile,
-                    state = ClockEngine.evaluate(now, profile, own.map { it.toDose() }),
-                    patterns = PatternEngine.derive(
-                        substance = substance,
-                        fallbackUsual = profile.usualDose,
-                        doses = own.map { it.toDose() },
-                        now = now,
-                    ),
-                    last = own.firstOrNull(),
-                )
-            }
-            ClockUi(now = now, cards = cards, undo = undoEvent, sheet = openSheet)
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyClock())
+    private val core = combine(ticker, repository.observeAll(), profiles.observe()) { now, events, profileMap ->
+        Core(now, events, profileMap)
+    }
 
-    fun log(substance: Substance, amount: Double) {
+    val ui: StateFlow<ClockUi> = core
+        .combine(undo) { core, undoEvent -> core to undoEvent }
+        .combine(sheet) { pair, openSheet -> Triple(pair.first, pair.second, openSheet) }
+        .combine(nav) { triple, destination -> render(triple.first, triple.second, triple.third, destination) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyClock())
+
+    private fun render(core: Core, undoEvent: UndoEntry?, openSheet: Sheet, destination: Nav): ClockUi {
+        val bySubstance = core.events.groupBy { it.substance }
+        val cards = Substance.ordered().map { substance ->
+            val own = bySubstance[substance.name].orEmpty()
+            val profile = core.profiles[substance] ?: substance.defaults()
+            SubstanceUi(
+                substance = substance,
+                profile = profile,
+                state = ClockEngine.evaluate(core.now, profile, own.map { it.toDose() }),
+                patterns = PatternEngine.derive(substance, profile.usualDose, own.map { it.toDose() }, core.now),
+                last = own.firstOrNull(),
+            )
+        }
+
+        val sessions = Substance.ordered().associateWith { substance ->
+            substance.toSessions(core.events)
+        }
+
+        val stats = Substance.ordered().associateWith { substance ->
+            val own = sessions[substance].orEmpty().takeLast(400)
+            val profile = core.profiles[substance] ?: substance.defaults()
+            StatsUi(
+                compliance = StatsEngine.compliance(own, profile),
+                depth = StatsEngine.depthHistogram(own),
+                sessions = StatsEngine.sessionStats(own),
+                nightSessions = StatsEngine.nightSessions(own),
+                amounts = StatsEngine.amountScatter(own),
+                recovery = StatsEngine.recoveryHours(own),
+            )
+        }
+
+        val open = (destination as? Nav.Session)
+            ?.let { ref -> sessions[ref.substance]?.firstOrNull { it.key == ref.key } }
+
+        return ClockUi(
+            now = core.now,
+            cards = cards,
+            undo = undoEvent,
+            sheet = openSheet,
+            nav = destination,
+            sessions = sessions,
+            stats = stats,
+            openSession = open,
+        )
+    }
+
+    fun log(substance: Substance, amount: Double, source: DoseSource = DoseSource.CHOSEN) {
         val profile = profileOr(substance)
         viewModelScope.launch {
-            val id = repository.log(substance, amount, profile.route)
+            val id = repository.log(substance, amount, profile.route, source = source)
             showUndo(
                 UndoEntry(
                     event = DoseEvent(
@@ -105,6 +167,7 @@ class ClockViewModel(
                         route = profile.route.name,
                         amount = amount,
                         at = System.currentTimeMillis(),
+                        source = source.name,
                     ),
                     restore = false,
                 ),
@@ -122,6 +185,7 @@ class ClockViewModel(
                     amount = entry.event.amount,
                     route = Route.fromId(entry.event.route),
                     at = entry.event.at,
+                    source = DoseSource.RESTORED,
                 )
             } else {
                 repository.undo(entry.event.id)
@@ -129,7 +193,6 @@ class ClockViewModel(
         }
     }
 
-    /** Long-press on a stack entry. Restorable, unlike deleting from a history screen. */
     fun delete(substance: Substance, id: Long, amount: Double, at: Long) {
         viewModelScope.launch {
             repository.undo(id)
@@ -152,6 +215,10 @@ class ClockViewModel(
         this.sheet.value = sheet
     }
 
+    fun go(nav: Nav) {
+        this.nav.value = nav
+    }
+
     fun dismissUndo() {
         undoJob?.cancel()
         undo.value = null
@@ -169,7 +236,14 @@ class ClockViewModel(
         viewModelScope.launch { profiles.reset(substance) }
     }
 
-    /** The live profile, so a route change is written to the same record the clock reads. */
+    fun seedDemo() {
+        viewModelScope.launch { repository.seedDemo() }
+    }
+
+    fun shiftDose(id: Long, at: Long) {
+        viewModelScope.launch { repository.shiftTime(id, at) }
+    }
+
     private fun profileOr(substance: Substance): Profile =
         ui.value.cards.firstOrNull { it.substance == substance }?.profile ?: substance.defaults()
 
@@ -195,7 +269,6 @@ class ClockViewModel(
             )
         },
         undo = null,
-        sheet = Sheet.None,
     )
 
     companion object {

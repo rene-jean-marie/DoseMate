@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import dev.rjm.dosething.clock.Dose
+import dev.rjm.dosething.model.DoseSource
 import dev.rjm.dosething.model.Route
 import dev.rjm.dosething.model.Substance
 
@@ -14,6 +15,8 @@ data class DoseEvent(
     val route: String,
     val amount: Double,
     val at: Long,
+    /** How the dose was logged; autopilot repeats are worth counting. */
+    val source: String = DoseSource.CHOSEN.name,
     val note: String? = null,
 )
 

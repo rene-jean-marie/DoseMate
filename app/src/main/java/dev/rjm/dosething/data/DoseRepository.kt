@@ -1,6 +1,7 @@
 package dev.rjm.dosething.data
 
 import android.content.SharedPreferences
+import dev.rjm.dosething.model.DoseSource
 import dev.rjm.dosething.model.Route
 import dev.rjm.dosething.model.Substance
 import kotlinx.coroutines.flow.Flow
@@ -13,10 +14,21 @@ class DoseRepository(
 
     fun observeAll(): Flow<List<DoseEvent>> = dao.observeSince(0)
 
-    suspend fun log(substance: Substance, amount: Double, route: Route, at: Long = now()): Long =
-        dao.insert(
-            DoseEvent(substance = substance.name, route = route.name, amount = amount, at = at),
-        )
+    suspend fun log(
+        substance: Substance,
+        amount: Double,
+        route: Route,
+        at: Long = now(),
+        source: DoseSource = DoseSource.CHOSEN,
+    ): Long = dao.insert(
+        DoseEvent(
+            substance = substance.name,
+            route = route.name,
+            amount = amount,
+            at = at,
+            source = source.name,
+        ),
+    )
 
     suspend fun latestFor(substance: Substance): DoseEvent? = dao.latestFor(substance.name)
 
@@ -37,7 +49,45 @@ class DoseRepository(
         )
     }
 
+    /**
+     * Backfills a plausible few weeks so the history and stats screens can be looked at.
+     * Fixed seed, so the demo is the same every time.
+     */
+    suspend fun seedDemo(days: Int = 16) {
+        val random = kotlin.random.Random(11)
+        val now = now()
+        for (day in days downTo 1) {
+            if (random.nextInt(10) < 2) continue
+            val sessionStart = now - day * DAY_MS + (19 + random.nextInt(4)) * HOUR_MS + random.nextInt(60) * MINUTE_MS
+            val count = 2 + random.nextInt(4)
+            var at = sessionStart
+            repeat(count) {
+                val gblAmount = listOf(1.0, 1.2, 1.2, 1.4, 1.6).random(random)
+                log(
+                    substance = Substance.GBL,
+                    amount = gblAmount,
+                    route = Route.ORAL_DILUTED,
+                    at = at,
+                    source = if (random.nextBoolean()) DoseSource.REPEAT else DoseSource.CHOSEN,
+                )
+                at += (55 + random.nextInt(50)) * MINUTE_MS
+            }
+            if (random.nextInt(10) < 4) {
+                log(
+                    substance = Substance.METH,
+                    amount = listOf(0.04, 0.05, 0.06).random(random),
+                    route = if (random.nextBoolean()) Route.BOOTY_BUMP else Route.SMOKED,
+                    at = sessionStart + 30 * MINUTE_MS,
+                    source = DoseSource.CHOSEN,
+                )
+            }
+        }
+    }
+
     private companion object {
+        const val MINUTE_MS = 60_000L
+        const val HOUR_MS = 60 * MINUTE_MS
+        const val DAY_MS = 24 * HOUR_MS
         const val KEY_SEEDED = "seeded_v1"
     }
 }

@@ -34,6 +34,7 @@ import dev.rjm.dosething.DoseThingApp
 import dev.rjm.dosething.clock.ClockEngine
 import dev.rjm.dosething.clock.DoseStatus
 import dev.rjm.dosething.data.toDose
+import dev.rjm.dosething.model.DoseSource
 import dev.rjm.dosething.model.Route
 import dev.rjm.dosething.model.Substance
 import dev.rjm.dosething.model.defaults
@@ -159,7 +160,7 @@ class LogSameAction : ActionCallback {
         val app = context.applicationContext as? DoseThingApp ?: return
         val substance = Substance.GBL
         val last = app.container.repository.latestFor(substance)
-        app.container.repository.log(substance, last?.amount ?: substance.usualDose, Route.ORAL_DILUTED)
+        app.container.repository.log(substance, last?.amount ?: substance.usualDose, Route.ORAL_DILUTED, source = DoseSource.WIDGET)
         DoseWidget.refresh(context)
         ClockService.nudge(context)
     }

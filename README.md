@@ -58,7 +58,15 @@ Pattern memory is deliberately simple arithmetic, with thresholds so it never qu
 off one dose: five doses before a usual amount, three gaps of at least 30 minutes before a usual
 gap (shorter gaps are stack pile-ups, not rhythm), and two comparable weeks before drift.
 
-Not yet: CSV import/export, history browsing, time editing.
+Milestone 4: history and stats screens. History lists sessions (a run of doses with no gap over
+8h, midnight-crossing included) and opens one into a ladder of overlapping doses, an active-amount
+curve, tonight's gaps against the window band, clear-by time, route split and autopilot count,
+with per-dose time nudging and delete. Stats covers gaps inside/early/late, doses per session,
+session totals, weekly median gap, dose-hour heatmap, session start drift, amount-by-position and
+recovery between sessions. Every dose records how it was logged. Long-press the title or use the
+button on an empty history to load demo data.
+
+Not yet: CSV import/export.
 
 `legacy/` holds the previous PillMate-based app, kept for reference and not part of the build.
 

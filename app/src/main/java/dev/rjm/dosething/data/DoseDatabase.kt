@@ -9,7 +9,7 @@ import android.content.Context
 
 @Database(
     entities = [DoseEvent::class, SubstanceProfileEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class DoseDatabase : RoomDatabase() {
@@ -29,9 +29,17 @@ abstract class DoseDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `dose_event` ADD COLUMN `source` TEXT NOT NULL DEFAULT 'CHOSEN'",
+                )
+            }
+        }
+
         fun build(context: Context): DoseDatabase =
             Room.databaseBuilder(context, DoseDatabase::class.java, "dosething.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

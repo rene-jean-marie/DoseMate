@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import dev.rjm.dosething.DoseThingApp
+import dev.rjm.dosething.model.DoseSource
 import dev.rjm.dosething.model.Substance
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +22,7 @@ class LogActionReceiver : BroadcastReceiver() {
 
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                app.container.repository.log(substance, amount, substance.defaultRoute)
+                app.container.repository.log(substance, amount, substance.defaultRoute, source = DoseSource.NOTIFICATION)
                 ClockService.nudge(context)
             } finally {
                 pending.finish()
