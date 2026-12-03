@@ -44,10 +44,14 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ## State
 
-Milestone 1 only: schema, route timings, stack engine, the single screen, repeat-last with undo,
+Milestone 1: schema, route timings, stack engine, the single screen, repeat-last with undo,
 long-press to delete a stack entry, seeded first run.
 
-Not yet: notification, widget, pattern memory, CSV import/export, settings.
+Milestone 2: persistent countdown notification with a one-tap log action, 4x1 widget, exact
+alarms on the window opening and closing, rebuild after reboot or update.
+
+Not yet: pattern memory, CSV import/export, settings (window range, usual dose, granularity,
+default route), route persistence across restarts.
 
 `legacy/` holds the previous PillMate-based app, kept for reference and not part of the build.
 

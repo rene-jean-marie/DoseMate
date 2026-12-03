@@ -18,6 +18,9 @@ interface DoseDao {
     @Query("SELECT * FROM dose_event ORDER BY at DESC LIMIT 1")
     suspend fun latest(): DoseEvent?
 
+    @Query("SELECT * FROM dose_event WHERE substance = :substance ORDER BY at DESC LIMIT 1")
+    suspend fun latestFor(substance: String): DoseEvent?
+
     @Insert
     suspend fun insert(event: DoseEvent): Long
 

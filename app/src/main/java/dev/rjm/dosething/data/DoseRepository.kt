@@ -18,6 +18,8 @@ class DoseRepository(
             DoseEvent(substance = substance.name, route = route.name, amount = amount, at = at),
         )
 
+    suspend fun latestFor(substance: Substance): DoseEvent? = dao.latestFor(substance.name)
+
     suspend fun undo(id: Long) = dao.delete(id)
 
     suspend fun shiftTime(id: Long, at: Long) = dao.updateTime(id, at)

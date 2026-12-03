@@ -33,10 +33,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -57,9 +53,8 @@ fun ClockScreen(
     onUndo: () -> Unit,
     onDismissUndo: () -> Unit,
     onRoute: (Substance, Route) -> Unit,
+    onOpenSheet: (Substance?) -> Unit,
 ) {
-    var sheetFor by remember { mutableStateOf<Substance?>(null) }
-
     Scaffold { padding ->
         Box(
             modifier = Modifier
@@ -87,7 +82,7 @@ fun ClockScreen(
                         onLog = { amount -> onLog(card.substance, amount) },
                         onDelete = onDelete,
                         onRoute = { route -> onRoute(card.substance, route) },
-                        onDifferent = { sheetFor = card.substance },
+                        onDifferent = { onOpenSheet(card.substance) },
                     )
                 }
 
@@ -122,15 +117,15 @@ fun ClockScreen(
         }
     }
 
-    sheetFor?.let { substance ->
+    ui.sheetFor?.let { substance ->
         AmountSheet(
             substance = substance,
             initial = ui.cards.firstOrNull { it.substance == substance }?.last?.amount
                 ?: substance.usualDose,
-            onDismiss = { sheetFor = null },
+            onDismiss = { onOpenSheet(null) },
             onLog = { amount ->
                 onLog(substance, amount)
-                sheetFor = null
+                onOpenSheet(null)
             },
         )
     }

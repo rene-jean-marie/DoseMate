@@ -34,6 +34,7 @@ data class ClockUi(
     val now: Long,
     val cards: List<SubstanceUi>,
     val undo: UndoEntry?,
+    val sheetFor: Substance? = null,
 )
 
 class ClockViewModel(private val repository: DoseRepository) : ViewModel() {
@@ -47,10 +48,11 @@ class ClockViewModel(private val repository: DoseRepository) : ViewModel() {
 
     private val routes = MutableStateFlow<Map<Substance, Route>>(emptyMap())
     private val undo = MutableStateFlow<UndoEntry?>(null)
+    private val sheet = MutableStateFlow<Substance?>(null)
     private var undoJob: Job? = null
 
     val ui: StateFlow<ClockUi> =
-        combine(ticker, repository.observeAll(), routes, undo) { now, events, routeMap, undoEvent ->
+        combine(ticker, repository.observeAll(), routes, undo, sheet) { now, events, routeMap, undoEvent, sheetFor ->
             val bySubstance = events.groupBy { it.substance }
             val cards = Substance.ordered().map { substance ->
                 val own = bySubstance[substance.name].orEmpty()
@@ -61,7 +63,7 @@ class ClockViewModel(private val repository: DoseRepository) : ViewModel() {
                     last = own.firstOrNull(),
                 )
             }
-            ClockUi(now = now, cards = cards, undo = undoEvent)
+            ClockUi(now = now, cards = cards, undo = undoEvent, sheetFor = sheetFor)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyClock())
 
     fun log(substance: Substance, amount: Double) {
@@ -92,6 +94,10 @@ class ClockViewModel(private val repository: DoseRepository) : ViewModel() {
                 repository.undo(entry.event.id)
             }
         }
+    }
+
+    fun openSheet(substance: Substance?) {
+        sheet.value = substance
     }
 
     fun dismissUndo() {
