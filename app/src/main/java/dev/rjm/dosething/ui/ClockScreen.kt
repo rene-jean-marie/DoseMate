@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.rjm.dosething.ClockUi
+import dev.rjm.dosething.Sheet
 import dev.rjm.dosething.SubstanceUi
 import dev.rjm.dosething.clock.DoseStatus
 import dev.rjm.dosething.model.Route
@@ -53,7 +54,9 @@ fun ClockScreen(
     onUndo: () -> Unit,
     onDismissUndo: () -> Unit,
     onRoute: (Substance, Route) -> Unit,
-    onOpenSheet: (Substance?) -> Unit,
+    onOpenSheet: (Sheet) -> Unit,
+    onSaveProfile: (dev.rjm.dosething.model.Profile) -> Unit,
+    onResetProfile: (Substance) -> Unit,
 ) {
     Scaffold { padding ->
         Box(
@@ -82,7 +85,8 @@ fun ClockScreen(
                         onLog = { amount -> onLog(card.substance, amount) },
                         onDelete = onDelete,
                         onRoute = { route -> onRoute(card.substance, route) },
-                        onDifferent = { onOpenSheet(card.substance) },
+                        onDifferent = { onOpenSheet(Sheet.Amount(card.substance)) },
+                        onSettings = { onOpenSheet(Sheet.Settings(card.substance)) },
                     )
                 }
 
@@ -117,17 +121,33 @@ fun ClockScreen(
         }
     }
 
-    ui.sheetFor?.let { substance ->
-        AmountSheet(
-            substance = substance,
-            initial = ui.cards.firstOrNull { it.substance == substance }?.last?.amount
-                ?: substance.usualDose,
-            onDismiss = { onOpenSheet(null) },
-            onLog = { amount ->
-                onLog(substance, amount)
-                onOpenSheet(null)
-            },
-        )
+    when (val sheet = ui.sheet) {
+        is Sheet.Amount -> {
+            val card = ui.cards.firstOrNull { it.substance == sheet.substance }
+            AmountSheet(
+                substance = sheet.substance,
+                initial = card?.patterns?.usualDose ?: card?.profile?.usualDose ?: sheet.substance.usualDose,
+                onDismiss = { onOpenSheet(Sheet.None) },
+                onLog = { amount ->
+                    onLog(sheet.substance, amount)
+                    onOpenSheet(Sheet.None)
+                },
+            )
+        }
+
+        is Sheet.Settings -> {
+            val card = ui.cards.firstOrNull { it.substance == sheet.substance }
+            if (card != null) {
+                SettingsSheet(
+                    profile = card.profile,
+                    onSave = onSaveProfile,
+                    onReset = { onResetProfile(sheet.substance) },
+                    onDismiss = { onOpenSheet(Sheet.None) },
+                )
+            }
+        }
+
+        Sheet.None -> Unit
     }
 }
 
@@ -140,9 +160,11 @@ private fun SubstanceCard(
     onDelete: (Substance, Long, Double, Long) -> Unit,
     onRoute: (Route) -> Unit,
     onDifferent: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     val accent = statusColor(ui.state.status)
     val last = ui.last
+    val usual = ui.patterns.usualDose ?: ui.profile.usualDose
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -182,13 +204,16 @@ private fun SubstanceCard(
                         color = accent,
                         fontWeight = FontWeight.Bold,
                     )
+                    TextButton(onClick = onSettings, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
+                        Text("⋯", style = MaterialTheme.typography.titleMedium)
+                    }
                 }
 
                 if (ui.substance.routes.size > 1) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ui.substance.routes.forEach { route ->
                             FilterChip(
-                                selected = route == ui.route,
+                                selected = route == ui.profile.route,
                                 onClick = { onRoute(route) },
                                 label = { Text(route.label, style = MaterialTheme.typography.labelSmall) },
                             )
@@ -204,9 +229,44 @@ private fun SubstanceCard(
 
                 if (last != null) {
                     Text(
-                        "${ui.substance.formatAmount(last.amount)} at ${clockTime(last.at)} · ${ui.route.label}",
+                        "${ui.substance.formatAmount(last.amount)} at ${clockTime(last.at)} · ${ui.profile.route.label}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                if (ui.patterns.learned) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ui.patterns.usualDose?.let {
+                            Text(
+                                "usual ${ui.substance.formatAmount(it)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        ui.patterns.usualGapMin?.let { gap ->
+                            Text(
+                                "· every ${durationText(gap)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        ui.patterns.gapDriftMin?.takeIf { it <= -5 }?.let {
+                            Text(
+                                "· creeping tighter",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = statusColor(DoseStatus.OPEN),
+                            )
+                        }
+                    }
+                }
+
+                if (ui.patterns.overUsual && last != null) {
+                    Text(
+                        "more than your usual ${ui.substance.formatAmount(usual)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = statusColor(DoseStatus.OPEN),
+                        fontWeight = FontWeight.Bold,
                     )
                 }
 
@@ -270,13 +330,10 @@ private fun SubstanceCard(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
-                        onClick = { onLog(last?.amount ?: ui.substance.usualDose) },
+                        onClick = { onLog(last?.amount ?: usual) },
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text(
-                            "Same again",
-                            maxLines = 1,
-                        )
+                        Text("Same again", maxLines = 1)
                     }
                     OutlinedButton(
                         onClick = onDifferent,

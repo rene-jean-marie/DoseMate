@@ -36,6 +36,7 @@ import dev.rjm.dosething.clock.DoseStatus
 import dev.rjm.dosething.data.toDose
 import dev.rjm.dosething.model.Route
 import dev.rjm.dosething.model.Substance
+import dev.rjm.dosething.model.defaults
 import dev.rjm.dosething.model.formatAmount
 import dev.rjm.dosething.notify.ClockService
 import dev.rjm.dosething.ui.clockTime
@@ -126,9 +127,10 @@ class DoseWidget : GlanceAppWidget() {
 
     private suspend fun load(app: DoseThingApp): Snapshot {
         val substance = Substance.GBL
+        val profile = app.container.profiles.observe().first()[substance] ?: substance.defaults()
         val recent = app.container.repository.observeAll().first()
         val own = recent.filter { it.substance == substance.name }
-        val state = ClockEngine.evaluate(System.currentTimeMillis(), substance, own.map { it.toDose() })
+        val state = ClockEngine.evaluate(System.currentTimeMillis(), profile, own.map { it.toDose() })
         return Snapshot(own.firstOrNull()?.at, own.firstOrNull()?.amount, state.status, state.nextEligibleAt, state.hardLineAt)
     }
 

@@ -34,3 +34,10 @@ fun compactElapsed(minutes: Long): String {
     val rest = minutes % 60
     return if (hours > 0) "${hours}h${rest}" else "${minutes}m"
 }
+
+/** "1h35" for a gap in minutes. */
+fun durationText(minutes: Long): String {
+    val hours = minutes / 60
+    val rest = minutes % 60
+    return if (hours > 0) "${hours}h${rest}" else "${minutes}m"
+}

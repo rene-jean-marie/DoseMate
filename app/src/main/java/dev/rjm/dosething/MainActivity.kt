@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
 
                 pendingSheet?.let { substance ->
                     pendingSheet = null
-                    vm.openSheet(substance)
+                    vm.openSheet(Sheet.Amount(substance))
                 }
 
                 ClockScreen(
@@ -53,6 +53,8 @@ class MainActivity : ComponentActivity() {
                     onDismissUndo = vm::dismissUndo,
                     onRoute = vm::setRoute,
                     onOpenSheet = vm::openSheet,
+                    onSaveProfile = vm::saveProfile,
+                    onResetProfile = vm::resetProfile,
                 )
             }
         }
@@ -63,7 +65,7 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         substanceFrom(intent)?.let { substance ->
             // The view model survives; ask it to reopen the sheet.
-            ViewModelHolder.open(this, substance)
+            ViewModelHolder.open(substance)
         }
     }
 
@@ -87,8 +89,8 @@ class MainActivity : ComponentActivity() {
                 vm = model
             }
 
-            fun open(activity: MainActivity, substance: Substance) {
-                vm?.openSheet(substance)
+            fun open(substance: Substance) {
+                vm?.openSheet(Sheet.Amount(substance))
             }
         }
     }

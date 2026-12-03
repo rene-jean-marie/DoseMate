@@ -3,6 +3,7 @@ package dev.rjm.dosething
 import android.app.Application
 import dev.rjm.dosething.data.DoseDatabase
 import dev.rjm.dosething.data.DoseRepository
+import dev.rjm.dosething.data.ProfileRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -13,18 +14,26 @@ class DoseThingApp : Application() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val container: Container by lazy {
+        val database = DoseDatabase.build(this)
         Container(
             repository = DoseRepository(
-                dao = DoseDatabase.build(this).doses(),
+                dao = database.doses(),
                 prefs = getSharedPreferences("dosething", MODE_PRIVATE),
             ),
+            profiles = ProfileRepository(database.profiles()),
         )
     }
 
     override fun onCreate() {
         super.onCreate()
-        scope.launch { container.repository.seedFirstRun() }
+        scope.launch {
+            container.profiles.ensureSeeded()
+            container.repository.seedFirstRun()
+        }
     }
 
-    class Container(val repository: DoseRepository)
+    class Container(
+        val repository: DoseRepository,
+        val profiles: ProfileRepository,
+    )
 }

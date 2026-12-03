@@ -50,8 +50,15 @@ long-press to delete a stack entry, seeded first run.
 Milestone 2: persistent countdown notification with a one-tap log action, 4x1 widget, exact
 alarms on the window opening and closing, rebuild after reboot or update.
 
-Not yet: pattern memory, CSV import/export, settings (window range, usual dose, granularity,
-default route), route persistence across restarts.
+Milestone 3: per-substance profiles in the database (window range, usual dose, default route)
+with a settings sheet reachable from the card, and deterministic pattern memory — usual amount,
+usual gap, week-on-week drift, and a flag when you take well over your usual.
+
+Pattern memory is deliberately simple arithmetic, with thresholds so it never quotes a number
+off one dose: five doses before a usual amount, three gaps of at least 30 minutes before a usual
+gap (shorter gaps are stack pile-ups, not rhythm), and two comparable weeks before drift.
+
+Not yet: CSV import/export, history browsing, time editing.
 
 `legacy/` holds the previous PillMate-based app, kept for reference and not part of the build.
 

@@ -13,6 +13,7 @@ import dev.rjm.dosething.clock.ClockEngine
 import dev.rjm.dosething.clock.DoseStatus
 import dev.rjm.dosething.data.toDose
 import dev.rjm.dosething.model.Substance
+import dev.rjm.dosething.model.defaults
 import dev.rjm.dosething.widget.DoseWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +59,7 @@ class ClockService : Service() {
     private fun renderLoop() {
         val app = application as? DoseThingApp ?: return
         val repo = app.container.repository
+        val profiles = app.container.profiles
         renderJob = scope.launch {
             val ticker = flow {
                 while (true) {
@@ -65,12 +67,14 @@ class ClockService : Service() {
                     delay(TICK_MS)
                 }
             }
-            combine(ticker, repo.observeAll()) { now, events -> now to events }
-                .collect { (now, events) ->
+            combine(ticker, repo.observeAll(), profiles.observe()) { now, events, profileMap ->
+                Triple(now, events, profileMap)
+            }.collect { (now, events, profileMap) ->
                     val bySubstance = events.groupBy { it.substance }
                     val rows = Substance.ordered().map { substance ->
                         val own = bySubstance[substance.name].orEmpty()
-                        val state = ClockEngine.evaluate(now, substance, own.map { it.toDose() })
+                        val profile = profileMap[substance] ?: substance.defaults()
+                        val state = ClockEngine.evaluate(now, profile, own.map { it.toDose() })
                         ClockNotification.row(substance, state, own.firstOrNull()?.at, own.firstOrNull()?.amount) to state
                     }
                     NotificationManager::class.java
@@ -105,7 +109,7 @@ class ClockService : Service() {
     }
 
     private fun emptyRows() = Substance.ordered().map { substance ->
-        ClockNotification.row(substance, ClockEngine.evaluate(System.currentTimeMillis(), substance, emptyList()), null, null)
+        ClockNotification.row(substance, ClockEngine.evaluate(System.currentTimeMillis(), substance.defaults(), emptyList()), null, null)
     }
 
     override fun onDestroy() {

@@ -1,5 +1,6 @@
 package dev.rjm.dosething.clock
 
+import dev.rjm.dosething.model.Profile
 import dev.rjm.dosething.model.Route
 
 /** One logged dose, in the minimal shape the clock needs. */
@@ -44,7 +45,8 @@ private const val STACK_BUFFER_MIN = 10L
  */
 object ClockEngine {
 
-    fun evaluate(now: Long, substance: dev.rjm.dosething.model.Substance, doses: List<Dose>): ClockState {
+    fun evaluate(now: Long, profile: Profile, doses: List<Dose>): ClockState {
+        val substance = profile.substance
         val active = doses
             .filter { it.at <= now }
             .map { it to RouteTimings.forRoute(substance, it.route) }
@@ -77,8 +79,8 @@ object ClockEngine {
         }
 
         val anchor = active.first()
-        val base = anchor.first.at + substance.windowMin * MINUTE
-        val hardLine = anchor.first.at + substance.windowMax * MINUTE
+        val base = anchor.first.at + profile.window.min * MINUTE
+        val hardLine = anchor.first.at + profile.window.max * MINUTE
         val unsettled = active.filter { (dose, timing) -> now < dose.at + timing.settledMin * MINUTE }
 
         val status: DoseStatus
@@ -101,7 +103,7 @@ object ClockEngine {
         } else if (now < base) {
             status = DoseStatus.WAITING
             next = base
-            reason = "${substance.windowMin} min after the last dose"
+            reason = "${profile.window.min} min after the last dose"
         } else if (now < hardLine) {
             status = DoseStatus.OPEN
             next = now
@@ -109,7 +111,7 @@ object ClockEngine {
         } else {
             status = DoseStatus.LATE
             next = now
-            reason = "Past ${substance.windowMax} min — the window has closed"
+            reason = "Past ${profile.window.max} min — the window has closed"
         }
 
         return ClockState(

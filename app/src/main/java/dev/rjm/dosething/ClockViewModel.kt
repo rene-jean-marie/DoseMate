@@ -5,11 +5,18 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import dev.rjm.dosething.clock.ClockEngine
 import dev.rjm.dosething.clock.ClockState
+import dev.rjm.dosething.clock.PatternEngine
+import dev.rjm.dosething.clock.Patterns
 import dev.rjm.dosething.data.DoseEvent
 import dev.rjm.dosething.data.DoseRepository
+import dev.rjm.dosething.data.ProfileRepository
 import dev.rjm.dosething.data.toDose
+import dev.rjm.dosething.model.Profile
 import dev.rjm.dosething.model.Route
 import dev.rjm.dosething.model.Substance
+import dev.rjm.dosething.model.defaults
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -17,13 +24,18 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+
+sealed interface Sheet {
+    data class Amount(val substance: Substance) : Sheet
+    data class Settings(val substance: Substance) : Sheet
+    data object None : Sheet
+}
 
 data class SubstanceUi(
     val substance: Substance,
-    val route: Route,
+    val profile: Profile,
     val state: ClockState,
+    val patterns: Patterns,
     val last: DoseEvent?,
 )
 
@@ -34,10 +46,13 @@ data class ClockUi(
     val now: Long,
     val cards: List<SubstanceUi>,
     val undo: UndoEntry?,
-    val sheetFor: Substance? = null,
+    val sheet: Sheet = Sheet.None,
 )
 
-class ClockViewModel(private val repository: DoseRepository) : ViewModel() {
+class ClockViewModel(
+    private val repository: DoseRepository,
+    private val profiles: ProfileRepository,
+) : ViewModel() {
 
     private val ticker = flow {
         while (true) {
@@ -46,33 +61,51 @@ class ClockViewModel(private val repository: DoseRepository) : ViewModel() {
         }
     }
 
-    private val routes = MutableStateFlow<Map<Substance, Route>>(emptyMap())
     private val undo = MutableStateFlow<UndoEntry?>(null)
-    private val sheet = MutableStateFlow<Substance?>(null)
+    private val sheet = MutableStateFlow<Sheet>(Sheet.None)
     private var undoJob: Job? = null
 
     val ui: StateFlow<ClockUi> =
-        combine(ticker, repository.observeAll(), routes, undo, sheet) { now, events, routeMap, undoEvent, sheetFor ->
+        combine(
+            ticker,
+            repository.observeAll(),
+            profiles.observe(),
+            undo,
+            sheet,
+        ) { now, events, profileMap, undoEvent, openSheet ->
             val bySubstance = events.groupBy { it.substance }
             val cards = Substance.ordered().map { substance ->
                 val own = bySubstance[substance.name].orEmpty()
+                val profile = profileMap[substance] ?: substance.defaults()
                 SubstanceUi(
                     substance = substance,
-                    route = routeMap[substance] ?: substance.defaultRoute,
-                    state = ClockEngine.evaluate(now, substance, own.map { it.toDose() }),
+                    profile = profile,
+                    state = ClockEngine.evaluate(now, profile, own.map { it.toDose() }),
+                    patterns = PatternEngine.derive(
+                        substance = substance,
+                        fallbackUsual = profile.usualDose,
+                        doses = own.map { it.toDose() },
+                        now = now,
+                    ),
                     last = own.firstOrNull(),
                 )
             }
-            ClockUi(now = now, cards = cards, undo = undoEvent, sheetFor = sheetFor)
+            ClockUi(now = now, cards = cards, undo = undoEvent, sheet = openSheet)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyClock())
 
     fun log(substance: Substance, amount: Double) {
-        val route = routes.value[substance] ?: substance.defaultRoute
+        val profile = profileOr(substance)
         viewModelScope.launch {
-            val id = repository.log(substance, amount, route)
+            val id = repository.log(substance, amount, profile.route)
             showUndo(
                 UndoEntry(
-                    event = DoseEvent(id = id, substance = substance.name, route = route.name, amount = amount, at = System.currentTimeMillis()),
+                    event = DoseEvent(
+                        id = id,
+                        substance = substance.name,
+                        route = profile.route.name,
+                        amount = amount,
+                        at = System.currentTimeMillis(),
+                    ),
                     restore = false,
                 ),
             )
@@ -96,14 +129,49 @@ class ClockViewModel(private val repository: DoseRepository) : ViewModel() {
         }
     }
 
-    fun openSheet(substance: Substance?) {
-        sheet.value = substance
+    /** Long-press on a stack entry. Restorable, unlike deleting from a history screen. */
+    fun delete(substance: Substance, id: Long, amount: Double, at: Long) {
+        viewModelScope.launch {
+            repository.undo(id)
+            showUndo(
+                UndoEntry(
+                    event = DoseEvent(
+                        id = id,
+                        substance = substance.name,
+                        route = profileOr(substance).route.name,
+                        amount = amount,
+                        at = at,
+                    ),
+                    restore = true,
+                ),
+            )
+        }
+    }
+
+    fun openSheet(sheet: Sheet) {
+        this.sheet.value = sheet
     }
 
     fun dismissUndo() {
         undoJob?.cancel()
         undo.value = null
     }
+
+    fun setRoute(substance: Substance, route: Route) {
+        viewModelScope.launch { profiles.save(profileOr(substance).copy(route = route)) }
+    }
+
+    fun saveProfile(profile: Profile) {
+        viewModelScope.launch { profiles.save(profile) }
+    }
+
+    fun resetProfile(substance: Substance) {
+        viewModelScope.launch { profiles.reset(substance) }
+    }
+
+    /** The live profile, so a route change is written to the same record the clock reads. */
+    private fun profileOr(substance: Substance): Profile =
+        ui.value.cards.firstOrNull { it.substance == substance }?.profile ?: substance.defaults()
 
     private fun showUndo(entry: UndoEntry) {
         undoJob?.cancel()
@@ -114,41 +182,27 @@ class ClockViewModel(private val repository: DoseRepository) : ViewModel() {
         }
     }
 
-    /** Long-press on a stack entry. Restorable, unlike deleting from a history screen. */
-    fun delete(substance: Substance, id: Long, amount: Double, at: Long) {
-        viewModelScope.launch {
-            repository.undo(id)
-            showUndo(
-                UndoEntry(
-                    event = DoseEvent(id = id, substance = substance.name, route = (routes.value[substance] ?: substance.defaultRoute).name, amount = amount, at = at),
-                    restore = true,
-                ),
-            )
-        }
-    }
-
-    fun setRoute(substance: Substance, route: Route) {
-        routes.value = routes.value + (substance to route)
-    }
-
     private fun emptyClock() = ClockUi(
         now = System.currentTimeMillis(),
         cards = Substance.ordered().map { substance ->
+            val profile = substance.defaults()
             SubstanceUi(
                 substance = substance,
-                route = substance.defaultRoute,
-                state = ClockEngine.evaluate(System.currentTimeMillis(), substance, emptyList()),
+                profile = profile,
+                state = ClockEngine.evaluate(System.currentTimeMillis(), profile, emptyList()),
+                patterns = Patterns(null, null, null, false),
                 last = null,
             )
         },
         undo = null,
+        sheet = Sheet.None,
     )
 
     companion object {
         fun factory(container: DoseThingApp.Container) = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                ClockViewModel(container.repository) as T
+                ClockViewModel(container.repository, container.profiles) as T
         }
     }
 }
