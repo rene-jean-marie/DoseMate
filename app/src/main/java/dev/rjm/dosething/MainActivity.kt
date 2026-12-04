@@ -114,7 +114,6 @@ class MainActivity : ComponentActivity() {
                 vmRef = vm
                 val ui by vm.ui.collectAsStateWithLifecycle()
                 val webStats by vm.webStats.collectAsStateWithLifecycle()
-                ViewModelHolder.register(vm)
 
                 pendingSheet?.let { substance ->
                     pendingSheet = null
