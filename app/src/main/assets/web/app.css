@@ -20,7 +20,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   padding-bottom: 48px;
 }
 
@@ -45,7 +45,7 @@ h1 {
 .sub {
   margin: 2px 0 0;
   color: var(--dim);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .badge {
@@ -114,7 +114,7 @@ section.substance {
 .grid {
   display: grid;
   gap: 20px 24px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   margin-top: 14px;
 }
 
@@ -132,7 +132,7 @@ figure.wide { grid-column: 1 / -1; }
 figcaption {
   margin-top: 8px;
   color: var(--dim);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 figcaption b { color: var(--text); font-weight: 600; }
@@ -141,7 +141,7 @@ svg { display: block; width: 100%; height: auto; overflow: visible; }
 
 svg text {
   fill: var(--dim);
-  font-size: 9px;
+  font-size: 10px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
@@ -181,10 +181,6 @@ svg .empty { fill: var(--dim); font-size: 11px; }
   flex-wrap: wrap;
   gap: 6px 14px;
   justify-content: space-between;
-}
-
-@media (max-width: 720px) {
-  .grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
