@@ -33,6 +33,7 @@ import dev.rjm.dosething.ui.ImportScreen
 import dev.rjm.dosething.ui.SessionScreen
 import dev.rjm.dosething.ui.StatsScreen
 import dev.rjm.dosething.ui.theme.DoseTheme
+import dev.rjm.dosething.web.WebStatsUi
 
 class MainActivity : ComponentActivity() {
 
@@ -78,9 +79,10 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             DoseTheme {
-                val vm: ClockViewModel = viewModel(factory = ClockViewModel.factory(container))
+                val vm: ClockViewModel = viewModel(factory = ClockViewModel.factory(container, applicationContext))
                 vmRef = vm
                 val ui by vm.ui.collectAsStateWithLifecycle()
+                val webStats by vm.webStats.collectAsStateWithLifecycle()
                 ViewModelHolder.register(vm)
 
                 pendingSheet?.let { substance ->
@@ -91,6 +93,7 @@ class MainActivity : ComponentActivity() {
                 AppShell(
                     ui = ui,
                     vm = vm,
+                    webStats = webStats,
                     onPickFile = { openCsv.launch(arrayOf("*/*")) },
                     onExport = { createCsv.launch("dosemate-export.csv") },
                 )
@@ -136,6 +139,7 @@ class MainActivity : ComponentActivity() {
 private fun AppShell(
     ui: ClockUi,
     vm: ClockViewModel,
+    webStats: WebStatsUi,
     onPickFile: () -> Unit,
     onExport: () -> Unit,
 ) {
@@ -181,7 +185,11 @@ private fun AppShell(
                     }
                 }
 
-                is Nav.Stats -> StatsScreen(ui)
+                is Nav.Stats -> StatsScreen(
+                    state = webStats,
+                    onStart = vm::startWebStats,
+                    onStop = vm::stopWebStats,
+                )
 
                 is Nav.Import -> ImportScreen(
                     state = ui.import,

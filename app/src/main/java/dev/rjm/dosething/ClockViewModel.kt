@@ -1,5 +1,6 @@
 package dev.rjm.dosething
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -26,6 +27,8 @@ import dev.rjm.dosething.model.Profile
 import dev.rjm.dosething.model.Route
 import dev.rjm.dosething.model.Substance
 import dev.rjm.dosething.model.defaults
+import dev.rjm.dosething.web.WebStatsController
+import dev.rjm.dosething.web.WebStatsUi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -99,6 +102,7 @@ private data class Core(
 class ClockViewModel(
     private val repository: DoseRepository,
     private val profiles: ProfileRepository,
+    private val appContext: Context,
 ) : ViewModel() {
 
     private val ticker = flow {
@@ -124,6 +128,9 @@ class ClockViewModel(
         .combine(nav) { triple, destination -> triple to destination }
         .combine(importing) { pair, importState -> render(pair.first.first, pair.first.second, pair.first.third, pair.second, importState) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyClock())
+
+    /** Owned by the service; the stub screen only reads it. */
+    val webStats: StateFlow<WebStatsUi> = WebStatsController.state
 
     private fun render(
         core: Core,
@@ -310,6 +317,10 @@ class ClockViewModel(
         viewModelScope.launch { repository.shiftTime(id, at) }
     }
 
+    fun startWebStats() = WebStatsController.start(appContext)
+
+    fun stopWebStats() = WebStatsController.stop(appContext)
+
     private fun profileOr(substance: Substance): Profile =
         ui.value.cards.firstOrNull { it.substance == substance }?.profile ?: substance.defaults()
 
@@ -338,10 +349,10 @@ class ClockViewModel(
     )
 
     companion object {
-        fun factory(container: DoseThingApp.Container) = object : ViewModelProvider.Factory {
+        fun factory(container: DoseThingApp.Container, context: Context) = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                ClockViewModel(container.repository, container.profiles) as T
+                ClockViewModel(container.repository, container.profiles, context.applicationContext) as T
         }
     }
 }
