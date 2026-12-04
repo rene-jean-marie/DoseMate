@@ -17,7 +17,11 @@ import dev.rjm.dosething.ui.clockTime
 
 /**
  * The always-on countdown notification. One notification, both substances, one-tap log per
- * substance, elapsed rendered by the platform chronometer.
+ * substance, and an explicit amount action that opens the sheet pre-filled at the last amount.
+ *
+ * The whole thing is `VISIBILITY_PUBLIC` so its actions stay usable from the lock screen: the
+ * content tap opens the app, and the last action is a full-width "Log last" for the substance
+ * with the freshest dose.
  */
 object ClockNotification {
 
@@ -45,6 +49,7 @@ object ClockNotification {
         context: Context,
         rows: List<Row>,
         openSubstance: Substance? = null,
+        lastAny: Pair<Substance, Double?>? = null,
     ): Notification {
         val oldest = rows.mapNotNull { it.lastAt }.minOrNull()
 
@@ -62,10 +67,25 @@ object ClockNotification {
             builder.setWhen(oldest).setUsesChronometer(true).setChronometerCountDown(false)
         }
 
+        // Three actions is what stays reachable on a lock screen: one "Again" per substance,
+        // then a single amount sheet for the freshest dose.
         rows.forEach { row ->
             if (row.lastAt != null) {
-                builder.addAction(0, "Again · ${row.substance.formatAmount(row.lastAmount ?: row.substance.usualDose)}", logIntent(context, row.substance, row.lastAmount ?: row.substance.usualDose))
+                val amount = row.lastAmount ?: row.substance.usualDose
+                builder.addAction(
+                    0,
+                    "Again ${row.substance.formatAmount(amount)}",
+                    logIntent(context, row.substance, amount, ACTION_AGAIN, row.substance.ordinal),
+                )
             }
+        }
+
+        lastAny?.let { (substance, amount) ->
+            builder.addAction(
+                0,
+                "Amount…",
+                amountIntent(context, substance, amount ?: substance.usualDose),
+            )
         }
 
         val title = rows.joinToString(" · ") { "${it.substance.label} ${it.headline}" }
@@ -119,17 +139,43 @@ object ClockNotification {
         )
     }
 
-    private fun logIntent(context: Context, substance: Substance, amount: Double): PendingIntent {
-        val intent = Intent(context, LogActionReceiver::class.java).apply {
-            action = LogActionReceiver.ACTION_LOG
-            putExtra(LogActionReceiver.EXTRA_SUBSTANCE, substance.name)
-            putExtra(LogActionReceiver.EXTRA_AMOUNT, amount)
+    /** "Amount…": open the app on that substance's sheet, already at the last amount. */
+    private fun amountIntent(context: Context, substance: Substance, amount: Double): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            action = MainActivity.ACTION_LOG
+            putExtra(MainActivity.EXTRA_OPEN_SUBSTANCE, substance.name)
+            putExtra(MainActivity.EXTRA_AMOUNT_SEED, amount)
         }
-        return PendingIntent.getBroadcast(
+        return PendingIntent.getActivity(
             context,
-            substance.ordinal,
+            AMOUNT_REQUEST_BASE + substance.ordinal,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     }
+
+    private fun logIntent(
+        context: Context,
+        substance: Substance,
+        amount: Double,
+        action: String,
+        request: Int,
+    ): PendingIntent {
+        val intent = Intent(context, LogActionReceiver::class.java).apply {
+            this.action = LogActionReceiver.ACTION_LOG
+            putExtra(LogActionReceiver.EXTRA_SUBSTANCE, substance.name)
+            putExtra(LogActionReceiver.EXTRA_AMOUNT, amount)
+            putExtra(LogActionReceiver.EXTRA_ACTION, action)
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            request,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private const val AMOUNT_REQUEST_BASE = 10
+    private const val ACTION_AGAIN = "again"
 }
