@@ -1,6 +1,7 @@
 package dev.rjm.dosething
 
 import android.app.Application
+import android.content.Context
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
@@ -33,6 +34,8 @@ import dev.rjm.dosething.log.LogRequest
 import dev.rjm.dosething.log.PendingLog
 import dev.rjm.dosething.log.PresetStore
 import dev.rjm.dosething.model.defaults
+import dev.rjm.dosething.web.WebStatsController
+import dev.rjm.dosething.web.WebStatsUi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -112,6 +115,7 @@ class ClockViewModel(
     private val repository: DoseRepository,
     private val profiles: ProfileRepository,
     private val presets: PresetStore,
+    private val appContext: Context,
 ) : AndroidViewModel(application) {
 
     private val ticker = flow {
@@ -149,6 +153,9 @@ class ClockViewModel(
     val ui: StateFlow<ClockUi> = core
         .combine(parts) { current, extras -> render(current, extras) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyClock())
+
+    /** Owned by the service; the stub screen only reads it. */
+    val webStats: StateFlow<WebStatsUi> = WebStatsController.state
 
     private fun render(core: Core, parts: Parts): ClockUi {
         val bySubstance = core.events.groupBy { it.substance }
@@ -387,6 +394,10 @@ class ClockViewModel(
         viewModelScope.launch { repository.shiftTime(id, at) }
     }
 
+    fun startWebStats() = WebStatsController.start(appContext)
+
+    fun stopWebStats() = WebStatsController.stop(appContext)
+
     private fun profileOr(substance: Substance): Profile =
         ui.value.cards.firstOrNull { it.substance == substance }?.profile ?: substance.defaults()
 
@@ -419,7 +430,14 @@ class ClockViewModel(
         fun factory(container: DoseThingApp.Container, application: Application) = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                ClockViewModel(application, container.repository, container.profiles, container.presets) as T
+                ClockViewModel(
+                    application = application,
+                    repository = container.repository,
+                    profiles = container.profiles,
+                    presets = container.presets,
+                    appContext = application.applicationContext,
+                ) as T
+
         }
     }
 }

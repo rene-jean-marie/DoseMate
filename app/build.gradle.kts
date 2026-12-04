@@ -10,7 +10,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.rjm.dosething.friction"
+        applicationId = "dev.rjm.dosething"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
@@ -65,6 +65,9 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
+
+    // embedded stats server
+    implementation("org.nanohttpd:nanohttpd:2.3.1")
 
     implementation("androidx.glance:glance-appwidget:1.1.0")
     implementation("androidx.glance:glance-material3:1.1.0")

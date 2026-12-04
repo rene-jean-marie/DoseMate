@@ -52,6 +52,7 @@ import dev.rjm.dosething.ui.SessionScreen
 import dev.rjm.dosething.ui.StatsScreen
 import dev.rjm.dosething.ui.theme.DoseTheme
 import dev.rjm.dosething.ui.theme.Panel
+import dev.rjm.dosething.web.WebStatsUi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -112,6 +113,8 @@ class MainActivity : ComponentActivity() {
                 val vm: ClockViewModel = viewModel(factory = ClockViewModel.factory(container, application))
                 vmRef = vm
                 val ui by vm.ui.collectAsStateWithLifecycle()
+                val webStats by vm.webStats.collectAsStateWithLifecycle()
+                ViewModelHolder.register(vm)
 
                 pendingSheet?.let { substance ->
                     pendingSheet = null
@@ -130,6 +133,7 @@ class MainActivity : ComponentActivity() {
                     ui = ui,
                     vm = vm,
                     tagStatus = tagStatus,
+                    webStats = webStats,
                     onPickFile = { openCsv.launch(arrayOf("*/*")) },
                     onExport = { createCsv.launch("dosemate-export.csv") },
                     onWriteTag = { writeTag(vm) },
@@ -265,6 +269,7 @@ private fun AppShell(
     ui: ClockUi,
     vm: ClockViewModel,
     tagStatus: String?,
+    webStats: WebStatsUi,
     onPickFile: () -> Unit,
     onExport: () -> Unit,
     onWriteTag: () -> Unit,
@@ -291,7 +296,11 @@ private fun AppShell(
                     }
                 }
 
-                is Nav.Stats -> StatsScreen(ui)
+                is Nav.Stats -> StatsScreen(
+                    state = webStats,
+                    onStart = vm::startWebStats,
+                    onStop = vm::stopWebStats,
+                )
 
                 is Nav.Import -> ImportScreen(
                     state = ui.import,

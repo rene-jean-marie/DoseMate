@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>DoseMate stats</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="bar">
+  <div class="bar-text">
+    <h1>Stats</h1>
+    <p class="sub">distributions, not averages · sessions are the unit</p>
+  </div>
+  <span class="badge">read-only</span>
+</header>
+
+<main>
+  <p class="status" id="status">loading…</p>
+  <div id="root" aria-live="polite"></div>
+</main>
+
+<footer class="foot">
+  <span>served from the phone · read-only · refreshes every 15 s</span>
+  <span id="stamp"></span>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

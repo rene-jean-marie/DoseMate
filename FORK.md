@@ -1,11 +1,17 @@
-# Fork 3 — Frictionless
+# Fork record
 
-A different visual language and cheaper ways to log a dose.
+Three forks of `feat/interval-timer` were built in sibling worktrees to answer two separate
+questions. Two of them are merged here; the third stays separate.
 
-- `applicationId` is `dev.rjm.dosething.friction`, so it installs alongside the trunk.
-- Explicit dark instrument-panel design: own theme, never follows the system light/dark switch.
-- Radial dial as the clock; one oversized log affordance.
-- Input surface: presets, notification actions with real amounts plus an amount-change action,
-  Quick Settings tile, launcher shortcuts, NFC tag, local speech, media-button double press,
-  lock-screen entry.
-- Every commit is preceded by haptics, a visible 5s countdown, and an undo.
+| Branch | What it was | Where it is |
+|---|---|---|
+| `fork/1-trunk` | Control. Behaviourally identical, receives fixes first. | kept |
+| `fork/2-webstats` | Stats tab removed from the phone, served read-only over the LAN from an in-app server. | merged |
+| `fork/3-friction` | Instrument-panel design, radial dial, presets, five-second cancellable logs, notification amount action, Quick Settings tile, shortcuts, NFC, speech, media-button double press. | merged |
+
+The merge keeps the trunk `applicationId` (`dev.rjm.dosething`) and the `DoseMate` label, so this
+is one app rather than two. The stats stub now lives in the new design and the server keeps its
+own notification id (3) so it cannot overwrite a log-undo notification (2).
+
+`fork/1-trunk` is the place for fixes that apply to the old presentation. Anything that only makes
+sense in the merged app belongs on `feat/webstats-and-friction`.
