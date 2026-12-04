@@ -2,13 +2,15 @@ package dev.rjm.dosething.ui
 
 import androidx.compose.ui.graphics.Color
 import dev.rjm.dosething.clock.DoseStatus
+import dev.rjm.dosething.ui.theme.Panel
 
+/** The dial ring and every status word share one colour per state. */
 fun statusColor(status: DoseStatus): Color = when (status) {
-    DoseStatus.CLEAR -> Color(0xFF3DDC84)
-    DoseStatus.WAITING -> Color(0xFF4FB3BF)
-    DoseStatus.OPEN -> Color(0xFFE9B949)
-    DoseStatus.LATE -> Color(0xFFE2654F)
-    DoseStatus.STACKED -> Color(0xFF9C7BE0)
+    DoseStatus.CLEAR -> Panel.Green
+    DoseStatus.WAITING -> Panel.Cyan
+    DoseStatus.OPEN -> Panel.Amber
+    DoseStatus.LATE -> Panel.Red
+    DoseStatus.STACKED -> Panel.Violet
 }
 
 fun statusLabel(status: DoseStatus): String = when (status) {

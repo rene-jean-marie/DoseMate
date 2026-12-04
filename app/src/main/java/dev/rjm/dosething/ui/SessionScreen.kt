@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,6 +30,7 @@ import dev.rjm.dosething.model.formatAmount
 import dev.rjm.dosething.ui.charts.ActiveCurveChart
 import dev.rjm.dosething.ui.charts.GapDots
 import dev.rjm.dosething.ui.charts.LadderChart
+import dev.rjm.dosething.ui.theme.Panel
 
 private const val MINUTE = 60_000L
 
@@ -61,12 +64,11 @@ fun SessionScreen(
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         TextButton(onClick = onBack, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-            Text("← History")
+            Text("← HISTORY", style = MaterialTheme.typography.labelSmall, color = Panel.Dim)
         }
         Text(
             "${dayLabel(session.startAt)} · ${clockTime(session.startAt)}–${clockTime(session.endAt)}",
             style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
         )
 
         // Tonight's tally
@@ -80,7 +82,7 @@ fun SessionScreen(
         Text(
             "peak ${session.peakDepth} at once · ${session.autopilot} of ${session.count} logged on autopilot",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = Panel.Dim,
         )
 
         // Clear-by
@@ -89,7 +91,7 @@ fun SessionScreen(
             if (clearAt > now) "clear by ${clockTime(clearAt)} · ${untilText(now, clearAt)}"
             else "clear since ${clockTime(clearAt)}",
             style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = Panel.Dim,
         )
 
         Spacer(Modifier.height(16.dp))
@@ -122,7 +124,7 @@ fun SessionScreen(
         Text(
             "routes · " + routes.entries.joinToString(", ") { (route, count) -> "$route $count" },
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = Panel.Dim,
         )
 
         Spacer(Modifier.height(16.dp))
@@ -141,9 +143,9 @@ fun SessionScreen(
                     )
                     if (DoseSource.fromId(dose.source).isAutopilot) {
                         Text(
-                            "autopilot",
+                            "AUTOPILOT",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = Panel.Dim,
                         )
                     }
                 }

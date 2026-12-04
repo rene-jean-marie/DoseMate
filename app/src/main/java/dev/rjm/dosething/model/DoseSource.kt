@@ -7,9 +7,18 @@ enum class DoseSource {
     WIDGET,
     NOTIFICATION,
     RESTORED,
+    PRESET,
+    TILE,
+    SHORTCUT,
+    NFC,
+    SPEECH,
+    MEDIA,
     ;
 
-    val isAutopilot: Boolean get() = this == REPEAT || this == WIDGET || this == NOTIFICATION
+    /** Logged without opening a picker: the amount was decided for you. */
+    val isAutopilot: Boolean
+        get() = this == REPEAT || this == WIDGET || this == NOTIFICATION ||
+            this == TILE || this == SHORTCUT || this == NFC || this == MEDIA
 
     companion object {
         fun fromId(id: String?): DoseSource = entries.firstOrNull { it.name == id } ?: CHOSEN

@@ -35,11 +35,10 @@ import dev.rjm.dosething.clock.ClockEngine
 import dev.rjm.dosething.clock.DoseStatus
 import dev.rjm.dosething.data.toDose
 import dev.rjm.dosething.model.DoseSource
-import dev.rjm.dosething.model.Route
 import dev.rjm.dosething.model.Substance
 import dev.rjm.dosething.model.defaults
 import dev.rjm.dosething.model.formatAmount
-import dev.rjm.dosething.notify.ClockService
+import dev.rjm.dosething.log.LogFunnel
 import dev.rjm.dosething.ui.clockTime
 import dev.rjm.dosething.ui.untilText
 import kotlinx.coroutines.flow.first
@@ -57,16 +56,16 @@ class DoseWidget : GlanceAppWidget() {
 
         provideContent {
             val statusColor = when (snapshot.status) {
-                DoseStatus.CLEAR -> Color(0xFF3DDC84)
-                DoseStatus.WAITING -> Color(0xFF4FB3BF)
-                DoseStatus.OPEN -> Color(0xFFE9B949)
-                DoseStatus.LATE -> Color(0xFFE2654F)
-                DoseStatus.STACKED -> Color(0xFF9C7BE0)
+                DoseStatus.CLEAR -> Color(0xFF37E08B)
+                DoseStatus.WAITING -> Color(0xFF4FD8E8)
+                DoseStatus.OPEN -> Color(0xFFFFB020)
+                DoseStatus.LATE -> Color(0xFFFF5A3C)
+                DoseStatus.STACKED -> Color(0xFFA98BFF)
             }
             Column(
                 modifier = GlanceModifier
                     .fillMaxSize()
-                    .background(Color(0xFF16191C))
+                    .background(Color(0xFF12171A))
                     .padding(10.dp)
                     .clickable(actionRunCallback<LogSameAction>()),
             ) {
@@ -74,7 +73,7 @@ class DoseWidget : GlanceAppWidget() {
                     Text(
                         snapshot.headline(),
                         style = TextStyle(
-                            color = ColorProvider(Color(0xFFE8ECEE)),
+                            color = ColorProvider(Color(0xFFF2F6F7)),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                         ),
@@ -89,7 +88,7 @@ class DoseWidget : GlanceAppWidget() {
                 }
                 Text(
                     snapshot.detail(),
-                    style = TextStyle(color = ColorProvider(Color(0xFFA9B4BA)), fontSize = 12.sp),
+                    style = TextStyle(color = ColorProvider(Color(0xFF8FA0A8)), fontSize = 12.sp),
                     maxLines = 1,
                 )
             }
@@ -158,11 +157,9 @@ class DoseWidgetReceiver : GlanceAppWidgetReceiver() {
 class LogSameAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val app = context.applicationContext as? DoseThingApp ?: return
-        val substance = Substance.GBL
-        val last = app.container.repository.latestFor(substance)
-        app.container.repository.log(substance, last?.amount ?: substance.usualDose, Route.ORAL_DILUTED, source = DoseSource.WIDGET)
+        // Straight through the funnel: writes, buzzes, and leaves an undo notification.
+        LogFunnel.fire(app, Substance.GBL, null, DoseSource.WIDGET)
         DoseWidget.refresh(context)
-        ClockService.nudge(context)
     }
 }
 

@@ -1,5 +1,8 @@
 package dev.rjm.dosething
 
+import android.app.Application
+import android.os.SystemClock
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -25,6 +28,10 @@ import dev.rjm.dosething.model.DoseSource
 import dev.rjm.dosething.model.Profile
 import dev.rjm.dosething.model.Route
 import dev.rjm.dosething.model.Substance
+import dev.rjm.dosething.log.LogFunnel
+import dev.rjm.dosething.log.LogRequest
+import dev.rjm.dosething.log.PendingLog
+import dev.rjm.dosething.log.PresetStore
 import dev.rjm.dosething.model.defaults
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -37,8 +44,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 sealed interface Sheet {
-    data class Amount(val substance: Substance) : Sheet
+    data class Amount(val substance: Substance, val seed: Double? = null) : Sheet
     data class Settings(val substance: Substance) : Sheet
+    data class Speech(val substance: Substance = Substance.GBL) : Sheet
     data object None : Sheet
 }
 
@@ -88,6 +96,9 @@ data class ClockUi(
     val openSession: Session? = null,
     val import: ImportState = ImportState.Idle,
     val doseCount: Int = 0,
+    /** An in-app log counting down; nothing written yet. */
+    val pending: PendingLog? = null,
+    val presets: Map<Substance, List<Double>> = emptyMap(),
 )
 
 private data class Core(
@@ -97,9 +108,11 @@ private data class Core(
 )
 
 class ClockViewModel(
+    application: Application,
     private val repository: DoseRepository,
     private val profiles: ProfileRepository,
-) : ViewModel() {
+    private val presets: PresetStore,
+) : AndroidViewModel(application) {
 
     private val ticker = flow {
         while (true) {
@@ -112,26 +125,32 @@ class ClockViewModel(
     private val sheet = MutableStateFlow<Sheet>(Sheet.None)
     private val nav = MutableStateFlow<Nav>(Nav.Clock)
     private val importing = MutableStateFlow<ImportState>(ImportState.Idle)
+    private val pendingLog = MutableStateFlow<PendingLog?>(null)
     private var undoJob: Job? = null
+    private var pendingJob: Job? = null
 
     private val core = combine(ticker, repository.observeAll(), profiles.observe()) { now, events, profileMap ->
         Core(now, events, profileMap)
     }
 
+    private data class Parts(
+        val undo: UndoEntry?,
+        val sheet: Sheet,
+        val nav: Nav,
+        val import: ImportState,
+        val pending: PendingLog? = null,
+        val presets: Map<Substance, List<Double>> = emptyMap(),
+    )
+
+    private val parts = combine(undo, sheet, nav, importing, pendingLog) { undoEvent, openSheet, destination, importState, pending ->
+        Parts(undoEvent, openSheet, destination, importState, pending)
+    }.combine(presets.observe()) { current, presetMap -> current.copy(presets = presetMap) }
+
     val ui: StateFlow<ClockUi> = core
-        .combine(undo) { core, undoEvent -> core to undoEvent }
-        .combine(sheet) { pair, openSheet -> Triple(pair.first, pair.second, openSheet) }
-        .combine(nav) { triple, destination -> triple to destination }
-        .combine(importing) { pair, importState -> render(pair.first.first, pair.first.second, pair.first.third, pair.second, importState) }
+        .combine(parts) { current, extras -> render(current, extras) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyClock())
 
-    private fun render(
-        core: Core,
-        undoEvent: UndoEntry?,
-        openSheet: Sheet,
-        destination: Nav,
-        importState: ImportState,
-    ): ClockUi {
+    private fun render(core: Core, parts: Parts): ClockUi {
         val bySubstance = core.events.groupBy { it.substance }
         val cards = Substance.ordered().map { substance ->
             val own = bySubstance[substance.name].orEmpty()
@@ -162,41 +181,93 @@ class ClockViewModel(
             )
         }
 
-        val open = (destination as? Nav.Session)
+        val open = (parts.nav as? Nav.Session)
             ?.let { ref -> sessions[ref.substance]?.firstOrNull { it.key == ref.key } }
 
         return ClockUi(
             now = core.now,
             cards = cards,
-            undo = undoEvent,
-            sheet = openSheet,
-            nav = destination,
+            undo = parts.undo,
+            sheet = parts.sheet,
+            nav = parts.nav,
             sessions = sessions,
             stats = stats,
             openSession = open,
-            import = importState,
+            import = parts.import,
             doseCount = sessions.values.sumOf { list -> list.sumOf { it.count } },
+            pending = parts.pending,
+            presets = parts.presets,
         )
     }
 
+    /**
+     * In-app logging. Goes through [LogFunnel], which fires the haptic and arms a five second
+     * [PendingLog]; nothing is written until the bar drains, and cancelling writes nothing.
+     */
     fun log(substance: Substance, amount: Double, source: DoseSource = DoseSource.CHOSEN) {
-        val profile = profileOr(substance)
-        viewModelScope.launch {
-            val id = repository.log(substance, amount, profile.route, source = source)
-            showUndo(
-                UndoEntry(
-                    event = DoseEvent(
-                        id = id,
-                        substance = substance.name,
-                        route = profile.route.name,
-                        amount = amount,
-                        at = System.currentTimeMillis(),
-                        source = source.name,
-                    ),
-                    restore = false,
-                ),
-            )
+        val request = LogRequest(substance, amount, profileOr(substance).route, source)
+
+        pendingJob?.cancel()
+        pendingLog.value = LogFunnel.arm(getApplication(), request)
+        pendingJob = viewModelScope.launch {
+            while (true) {
+                delay(60)
+                val current = pendingLog.value ?: return@launch
+                val next = current.drain(SystemClock.uptimeMillis())
+                if (!next.expired) {
+                    pendingLog.value = next
+                    continue
+                }
+                pendingLog.value = null
+                write(next.request)
+                return@launch
+            }
         }
+    }
+
+    /** A preset chip: still in-app, so still armed and still cancellable. */
+    fun logPreset(substance: Substance, amount: Double) = log(substance, amount, DoseSource.PRESET)
+
+    fun togglePreset(substance: Substance, amount: Double) = presets.toggle(substance, amount)
+
+    fun presetsFor(substance: Substance): List<Double> = presets.read(substance)
+
+    /** Write the armed log now instead of waiting for the bar. */
+    fun commitPending() {
+        val current = pendingLog.value ?: return
+        pendingJob?.cancel()
+        pendingLog.value = null
+        viewModelScope.launch { write(current.request) }
+    }
+
+    /** Take the armed log back; nothing is written. */
+    fun cancelPending() {
+        if (pendingLog.value == null) return
+        pendingJob?.cancel()
+        pendingLog.value = null
+        LogFunnel.cancelFeedback(getApplication())
+    }
+
+    private suspend fun write(request: LogRequest) {
+        val id = repository.log(
+            substance = request.substance,
+            amount = request.amount,
+            route = request.route,
+            source = request.source,
+        )
+        showUndo(
+            UndoEntry(
+                event = DoseEvent(
+                    id = id,
+                    substance = request.substance.name,
+                    route = request.route.name,
+                    amount = request.amount,
+                    at = System.currentTimeMillis(),
+                    source = request.source.name,
+                ),
+                restore = false,
+            ),
+        )
     }
 
     fun undoLast() {
@@ -237,6 +308,12 @@ class ClockViewModel(
 
     fun openSheet(sheet: Sheet) {
         this.sheet.value = sheet
+    }
+
+    /** Open the amount sheet at a given amount (a widget/notification seed) or the usual dose. */
+    fun openAmount(substance: Substance, seed: Double? = null) {
+        nav.value = Nav.Clock
+        sheet.value = Sheet.Amount(substance, seed)
     }
 
     fun go(nav: Nav) {
@@ -335,13 +412,14 @@ class ClockViewModel(
             )
         },
         undo = null,
+        presets = Substance.ordered().associateWith { presets.read(it) },
     )
 
     companion object {
-        fun factory(container: DoseThingApp.Container) = object : ViewModelProvider.Factory {
+        fun factory(container: DoseThingApp.Container, application: Application) = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                ClockViewModel(container.repository, container.profiles) as T
+                ClockViewModel(application, container.repository, container.profiles, container.presets) as T
         }
     }
 }

@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">DoseMate Friction</string>
+    <string name="shortcut_log_gbl">Log GBL</string>
+    <string name="shortcut_log_gbl_long">Log the last GBL amount</string>
+    <string name="shortcut_log_meth">Log Meth</string>
+    <string name="shortcut_log_meth_long">Log the last Meth amount</string>
+    <string name="shortcut_amount">Amount…</string>
+    <string name="shortcut_amount_long">Log a different amount</string>
+    <string name="tile_label">DoseMate</string>
 </resources>

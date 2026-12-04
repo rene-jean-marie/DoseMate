@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_tile_log"
+        android:shortcutId="log_gbl"
+        android:shortcutLongLabel="@string/shortcut_log_gbl_long"
+        android:shortcutShortLabel="@string/shortcut_log_gbl">
+        <intent
+            android:action="dev.rjm.dosething.action.LOG"
+            android:targetClass="dev.rjm.dosething.log.ShortcutActivity"
+            android:targetPackage="dev.rjm.dosething.friction">
+            <extra
+                android:name="substance"
+                android:value="GBL" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_tile_log"
+        android:shortcutId="log_meth"
+        android:shortcutLongLabel="@string/shortcut_log_meth_long"
+        android:shortcutShortLabel="@string/shortcut_log_meth">
+        <intent
+            android:action="dev.rjm.dosething.action.LOG"
+            android:targetClass="dev.rjm.dosething.log.ShortcutActivity"
+            android:targetPackage="dev.rjm.dosething.friction">
+            <extra
+                android:name="substance"
+                android:value="METH" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_tile_log"
+        android:shortcutId="amount"
+        android:shortcutLongLabel="@string/shortcut_amount_long"
+        android:shortcutShortLabel="@string/shortcut_amount">
+        <intent
+            android:action="dev.rjm.dosething.action.AMOUNT"
+            android:targetClass="dev.rjm.dosething.MainActivity"
+            android:targetPackage="dev.rjm.dosething.friction">
+            <extra
+                android:name="open_substance"
+                android:value="GBL" />
+        </intent>
+    </shortcut>
+
+</shortcuts>
