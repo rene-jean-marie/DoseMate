@@ -37,6 +37,15 @@
                 android:value="Persistent dose countdown and window-open alert" />
         </service>
 
+        <service
+            android:name=".web.WebStatsService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Read-only dose statistics over the local network" />
+        </service>
+
         <receiver
             android:name=".notify.LogActionReceiver"
             android:exported="false" />
